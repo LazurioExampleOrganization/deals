@@ -1,21 +1,41 @@
 import { cx, fieldIds, type Tone } from "design-system";
-import { Alert, Badge, Icon } from "design-system/react";
+import { Alert, Badge, Icon, Meter } from "design-system/react";
 import { cloneElement, isValidElement, type ReactElement, type ReactNode, useId } from "react";
-import type { Stage, StageKind } from "../../domain/settings.ts";
+import type { Stage } from "../../domain/settings.ts";
 import { ApiError } from "../api.ts";
 import { useLocale, useT } from "../i18n.tsx";
+import { usePagePlace } from "./Layout.tsx";
 
-const KIND_TONES: Record<StageKind, Tone> = {
-  open: "info",
-  won: "success",
-  lost: "danger",
-};
+/**
+ * The colour of a stage: an open stage warms up as a deal comes closer to a
+ * decision (gray, blue, accent, amber by its probability), a won one is
+ * green and a lost one red.
+ */
+export function stageTone(stage: Pick<Stage, "kind" | "probability">): Tone {
+  if (stage.kind === "won") return "success";
+  if (stage.kind === "lost") return "danger";
+  if (stage.probability < 20) return "neutral";
+  if (stage.probability < 40) return "info";
+  if (stage.probability < 65) return "accent";
+  return "warning";
+}
 
-/** The stage of a deal as a chip: its label, coloured by whether it is open, won or lost. */
+/**
+ * The stage of a deal: an open stage is its name with a small meter of its
+ * probability in the data colour; won and lost are results, so they carry
+ * their state's colour, icon and word.
+ */
 export function StageChip({ stage }: { stage: Stage | undefined }) {
   const t = useT();
   if (!stage) return <Badge tone="warning">{t("neznámá fáze", "unknown stage")}</Badge>;
-  return <Badge tone={KIND_TONES[stage.kind]}>{stage.label}</Badge>;
+  if (stage.kind === "won") return <Badge tone="success">{stage.label}</Badge>;
+  if (stage.kind === "lost") return <Badge tone="danger">{stage.label}</Badge>;
+  return (
+    <span className="stage-chip">
+      <Meter value={stage.probability} label={t("Pravděpodobnost", "Probability")} text={false} />
+      {stage.label}
+    </span>
+  );
 }
 
 const CONTROL_CLASS: Record<string, string> = {
@@ -128,6 +148,11 @@ export function fieldErrors(error: unknown): Record<string, string> {
   return errors;
 }
 
+/**
+ * The top of a page, as in Lazurio: the title, one line of state under it and
+ * the page's action on the right. A record's page (one with an `eyebrow`,
+ * e.g. "Deal D-0004") shows where it sits above its title.
+ */
 export function PageHeader({
   eyebrow,
   title,
@@ -139,16 +164,30 @@ export function PageHeader({
   subtitle?: ReactNode;
   actions?: ReactNode;
 }) {
+  const place = usePagePlace();
+  const record = eyebrow !== undefined && eyebrow !== null && eyebrow !== false;
   return (
-    <header className="page-header">
-      <div className="title-row">
-        <div>
-          {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
-          <h1 className="page-title">{title}</h1>
-        </div>
-        {actions ? <div className="actions">{actions}</div> : null}
+    <header className={cx("ds-page-head page-header", record && "page-header--record")}>
+      <div className="ds-page-head__text">
+        {record ? (
+          <p className="page-path">
+            {place ? (
+              <>
+                <a className="page-path-parent" href={place.sectionHref}>
+                  {place.section}
+                </a>
+                <span className="page-path-separator" aria-hidden="true">
+                  /
+                </span>
+              </>
+            ) : null}
+            <span className="page-path-current">{eyebrow}</span>
+          </p>
+        ) : null}
+        <h1 className="ds-page-head__title page-title">{title}</h1>
+        {subtitle ? <p className="ds-page-head__meta page-subtitle">{subtitle}</p> : null}
       </div>
-      {subtitle ? <p className="page-subtitle">{subtitle}</p> : null}
+      {actions ? <div className="ds-page-head__actions actions">{actions}</div> : null}
     </header>
   );
 }

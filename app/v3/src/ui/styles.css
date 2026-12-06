@@ -1,17 +1,19 @@
 /*
- * The layout of the Deals App. Everything else (colours, type, fonts,
- * buttons, badges, alerts, tables, fields, navigation, cards, empty states)
- * comes from the design system's package, imported before this file
- * (`design-system/styles.css` in main.tsx). Values here are only its tokens.
+ * The layout of the Deals App. Colours, fonts and the components (buttons,
+ * badges, alerts, tables, fields, navigation, cards, empty states) come from
+ * the design system's package, imported before this file
+ * (`design-system/styles.css` in main.tsx); their sizes and density from the
+ * App's look (`styles/look.css`). Values here are only those two scales:
+ * `--ds-*` and `--deals-*`.
  */
 
 .muted {
-  color: var(--ds-color-ink-muted);
+  color: var(--deals-ink-muted);
 }
 
 .small {
-  font-size: var(--ds-type-meta-size);
-  line-height: var(--ds-type-meta-leading);
+  font-size: var(--deals-small);
+  line-height: var(--deals-small-leading);
 }
 
 .ok {
@@ -29,7 +31,8 @@
 .mono,
 .code-link {
   font-family: var(--ds-type-mono-font);
-  font-size: var(--ds-type-mono-size);
+  font-size: var(--deals-small);
+  letter-spacing: 0;
 }
 
 .num {
@@ -44,60 +47,100 @@
 
 h2 {
   margin: 0 0 var(--ds-space-8);
-  font-family: var(--ds-type-title-font);
-  font-size: var(--ds-type-title-size);
-  font-weight: var(--ds-type-title-weight);
-  line-height: var(--ds-type-title-leading);
+  color: var(--deals-ink-strong);
+  font-family: inherit;
+  font-size: var(--deals-heading);
+  font-weight: var(--deals-weight-strong);
+  line-height: 22px;
 }
 
 h3 {
   margin: var(--ds-space-16) 0 var(--ds-space-4);
-  font-size: var(--ds-type-label-size);
-  font-weight: var(--ds-type-label-weight);
+  font-size: var(--deals-text);
+  font-weight: var(--deals-weight-strong);
 }
 
-/* Shell: the sidebar with the navigation, and the page. */
-
-.shell {
-  display: grid;
-  grid-template-columns: var(--ds-size-sidebar) minmax(0, 1fr);
-  min-height: 100dvh;
-}
-
-.sidebar {
-  position: sticky;
-  top: 0;
-  height: 100dvh;
-  overflow-y: auto;
-  padding: var(--ds-space-20) var(--ds-space-12);
-  border-right: var(--ds-size-border) solid var(--ds-color-line);
-  background: var(--ds-color-surface);
-}
-
+/* Shell: Lazurio's App frame from the design system (.ds-app): the grey
+ * column with the module's stone, the navigation and the page beside it. */
 .sidebar-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sidebar-names {
   display: grid;
-  gap: var(--ds-space-2);
-  padding: 0 var(--ds-space-8) var(--ds-space-20);
+  min-width: 0;
 }
 
-.sidebar-product {
-  font-family: var(--ds-type-title-font);
-  font-size: var(--ds-type-title-size);
-  font-weight: var(--ds-type-title-weight);
+.deals-stone {
+  background: url("./stone.png") center / contain no-repeat;
 }
 
-.sidebar-context {
-  color: var(--ds-color-ink-muted);
-  font-size: var(--ds-type-meta-size);
+.sidebar-nav {
+  display: grid;
+  gap: var(--ds-space-12);
+}
+
+.sidebar-nav .ds-nav__title {
+  padding-block-start: var(--ds-space-4);
+}
+
+.sidebar-menu-button {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--deals-control);
+  margin-inline-start: auto;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--deals-radius-button);
+  background: var(--ds-color-surface);
+  box-shadow: var(--ds-shadow-control);
+  color: var(--deals-ink);
+  font: inherit;
+  font-size: var(--deals-text);
+  font-weight: var(--deals-weight-strong);
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
 .content-area {
-  min-width: 0;
-  padding: var(--ds-space-32) clamp(var(--ds-space-16), 4vw, var(--ds-space-48)) var(--ds-space-64);
+  max-width: 1480px;
 }
 
-.page-header {
-  margin-bottom: var(--ds-space-24);
+/* The top of a page: the title, a line of state and the page's action. A
+ * record's page shows where it sits above its title. */
+.page-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0 0 var(--ds-space-4);
+  color: var(--deals-ink-muted);
+  font-size: var(--deals-text);
+  line-height: var(--deals-text-leading);
+}
+
+.page-path-parent {
+  color: var(--deals-ink-muted);
+  text-decoration: none;
+  transition: color var(--deals-fade) ease;
+}
+
+.page-path-separator {
+  color: var(--deals-ink-faint);
+}
+
+.page-path-current {
+  color: var(--deals-ink-muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .page-path-parent:hover {
+    color: var(--deals-ink);
+  }
 }
 
 .title-row,
@@ -117,43 +160,53 @@ h3 {
 
 .actions {
   justify-content: flex-end;
+  gap: var(--ds-space-8);
 }
 
 .eyebrow {
   margin: 0 0 var(--ds-space-4);
-  color: var(--ds-color-ink-muted);
-  font-size: var(--ds-type-status-size);
-  font-weight: var(--ds-type-status-weight);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.page-title {
-  margin: 0;
-  font-family: var(--ds-type-display-font);
-  font-size: var(--ds-type-display-size);
-  font-weight: var(--ds-type-display-weight);
-  line-height: var(--ds-type-display-leading);
-  letter-spacing: var(--ds-type-display-tracking);
+  color: var(--deals-ink-muted);
+  font-size: var(--deals-small);
+  font-weight: var(--deals-weight-strong);
 }
 
 .code-title {
   margin-right: var(--ds-space-8);
-  color: var(--ds-color-ink-muted);
+  color: var(--deals-ink-muted);
   font-family: var(--ds-type-mono-font);
-  font-size: 0.8em;
+  font-size: 0.7em;
   font-weight: 400;
 }
 
 .page-subtitle {
   max-width: var(--ds-size-measure);
-  margin: var(--ds-space-4) 0 0;
-  color: var(--ds-color-ink-muted);
+}
+
+.content-area > section > .page-header {
+  margin-bottom: var(--ds-space-20);
+}
+
+.overview-page > .page-header {
+  margin-bottom: 0;
 }
 
 .meta-row {
   margin-top: var(--ds-space-8);
-  font-size: var(--ds-type-meta-size);
+  font-size: var(--deals-small);
+}
+
+/* An open stage: its probability as a small meter, then its name. */
+.stage-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-8);
+  color: var(--deals-ink-text);
+  font-size: var(--deals-small);
+  white-space: nowrap;
+}
+
+.stage-chip .ds-meter__track {
+  width: 24px;
 }
 
 /* Cards on a page: the design system's surface, spaced. */
@@ -220,23 +273,26 @@ h3 {
   display: grid;
   gap: var(--ds-space-4);
   padding: var(--ds-space-16);
-  border: var(--ds-size-border) solid var(--ds-color-line);
-  border-radius: var(--ds-radius-md);
+  border: 0.5px solid var(--deals-line-strong);
+  border-radius: var(--deals-radius-card);
   background: var(--ds-color-surface);
   color: inherit;
   text-decoration: none;
 }
 
 .stat-value {
-  font-family: var(--ds-type-display-font);
-  font-size: var(--ds-type-title-size);
-  font-weight: var(--ds-type-title-weight);
+  color: var(--deals-ink-strong);
+  font-family: inherit;
+  font-size: var(--deals-title);
+  line-height: var(--deals-title-leading);
+  letter-spacing: var(--deals-tracking-title);
+  font-weight: var(--deals-weight-strong);
   overflow-wrap: anywhere;
 }
 
 .stat-label {
-  color: var(--ds-color-ink-muted);
-  font-size: var(--ds-type-meta-size);
+  color: var(--deals-ink-muted);
+  font-size: var(--deals-small);
 }
 
 .list {
@@ -249,7 +305,7 @@ h3 {
   align-items: center;
   gap: var(--ds-space-4) var(--ds-space-12);
   padding: var(--ds-space-8) var(--ds-space-4);
-  border-top: var(--ds-size-border) solid var(--ds-color-line);
+  border-top: 0.5px solid var(--deals-line-strong);
   color: inherit;
   text-decoration: none;
 }
@@ -261,7 +317,7 @@ h3 {
 }
 
 .list-row-title {
-  font-weight: var(--ds-type-label-weight);
+  font-weight: var(--deals-weight-strong);
   overflow-wrap: anywhere;
 }
 
@@ -276,17 +332,17 @@ h3 {
 
 .filter {
   padding: var(--ds-space-4) var(--ds-space-12);
-  border: var(--ds-size-border) solid var(--ds-color-line);
+  border: 0.5px solid var(--deals-line-strong);
   border-radius: var(--ds-radius-pill);
   background: var(--ds-color-surface);
   color: inherit;
-  font-size: var(--ds-type-meta-size);
+  font-size: var(--deals-small);
   text-decoration: none;
 }
 
 .filter.active {
   border-color: var(--ds-color-ink);
-  font-weight: var(--ds-type-label-weight);
+  font-weight: var(--deals-weight-strong);
 }
 
 .toolbar-row {
@@ -368,18 +424,19 @@ h3 {
 
 .rdb-draft-card {
   overflow: hidden;
-  border: var(--ds-size-border) solid var(--ds-color-line);
-  border-radius: var(--ds-radius-md);
-  background: var(--ds-color-surface);
+  border-radius: var(--deals-radius-card);
+  background: var(--deals-card);
+  box-shadow: var(--deals-shadow-card);
 }
 
 .rdb-draft-pill {
   display: flex;
   align-items: center;
   gap: var(--ds-space-8);
-  padding: var(--ds-space-12) var(--ds-space-16);
-  background: var(--ds-color-surface-muted);
-  font-weight: var(--ds-type-label-weight);
+  padding: 10px 16px;
+  border-bottom: 0.5px solid var(--deals-line);
+  background: var(--deals-frame);
+  font-weight: var(--deals-weight-strong);
 }
 
 .rdb-draft-dot {
@@ -401,7 +458,7 @@ h3 {
 .rdb-draft-count {
   margin-left: auto;
   padding: 0 var(--ds-space-8);
-  border: var(--ds-size-border) solid var(--ds-color-line);
+  border: 0.5px solid var(--deals-line-strong);
   border-radius: var(--ds-radius-pill);
   background: var(--ds-color-surface);
 }
@@ -414,7 +471,7 @@ h3 {
 
 .rdb-draft-headline {
   margin: 0;
-  font-weight: var(--ds-type-label-weight);
+  font-weight: var(--deals-weight-strong);
 }
 
 .rdb-draft-note,
@@ -426,8 +483,8 @@ h3 {
 .rdb-draft-origin,
 .rdb-draft-summary {
   margin: 0;
-  color: var(--ds-color-ink-muted);
-  font-size: var(--ds-type-meta-size);
+  color: var(--deals-ink-muted);
+  font-size: var(--deals-small);
 }
 
 .rdb-draft-records {
@@ -440,7 +497,7 @@ h3 {
 
 .rdb-draft-record {
   padding: var(--ds-space-12);
-  border: var(--ds-size-border) solid var(--ds-color-line);
+  border: 0.5px solid var(--deals-line-strong);
   border-radius: var(--ds-radius-sm);
 }
 
@@ -460,7 +517,7 @@ h3 {
   margin: var(--ds-space-4) 0 var(--ds-space-12);
   padding: 0;
   list-style: none;
-  font-size: var(--ds-type-meta-size);
+  font-size: var(--deals-small);
 }
 
 .rdb-draft-fields li {
@@ -471,11 +528,11 @@ h3 {
 
 .rdb-draft-field-label {
   min-width: 8rem;
-  font-weight: var(--ds-type-label-weight);
+  font-weight: var(--deals-weight-strong);
 }
 
 .rdb-draft-arrow {
-  color: var(--ds-color-ink-muted);
+  color: var(--deals-ink-muted);
 }
 
 .rdb-draft-before {
@@ -501,38 +558,51 @@ h3 {
     border-color: var(--ds-color-line-strong);
   }
 
-  .list-row:hover,
-  .deal-card:hover {
+  .list-row:hover {
     border-color: var(--ds-color-line-strong);
   }
 }
 
 /* Narrow screens: after every rule they narrow. */
-@media (max-width: 900px) {
+@media (max-width: 1023.98px) {
   .shell {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
   }
 
   .sidebar {
     position: static;
     height: auto;
     min-width: 0;
-    border-right: 0;
-    border-bottom: var(--ds-size-border) solid var(--ds-color-line);
+    padding: 8px 12px;
   }
 
-  .sidebar .ds-nav__list {
-    display: flex;
-    gap: var(--ds-space-4);
-    overflow-x: auto;
+  .sidebar-header {
+    min-height: 40px;
   }
 
-  .sidebar .ds-nav__link {
-    white-space: nowrap;
+  .sidebar-menu-button {
+    display: inline-flex;
   }
 
-  .content-area {
-    padding: var(--ds-space-20) var(--ds-space-16) var(--ds-space-48);
+  /* The navigation folds behind the menu button and opens as a list. */
+  .sidebar-nav {
+    display: none;
+    padding: 8px 0 6px;
+  }
+
+  .sidebar.is-open .sidebar-nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+    gap: 12px 16px;
+  }
+
+  .sidebar.is-open .sidebar-nav .ds-nav__list {
+    display: grid;
+  }
+
+  .sidebar.is-open .sidebar-nav .ds-nav__title {
+    display: block;
   }
 
   .detail-grid,
@@ -554,7 +624,7 @@ h3 {
   }
 
   .page-title {
-    font-size: var(--ds-type-title-size);
+    font-size: 22px;
   }
 }
 
@@ -596,38 +666,176 @@ h3 {
   text-wrap: balance;
 }
 
-/* The pipeline: one column per open stage, side by side while there is room. */
+/* The overview's deep band: this month's forecast, the next months as a
+ * chart in the band's own data colours, then two tiles. */
+.overview-band {
+  grid-template-columns: minmax(200px, 1fr) minmax(240px, 1.6fr) minmax(190px, 1fr) minmax(190px, 1fr);
+}
 
+.band-chart {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.band-chart-legend {
+  display: flex;
+  gap: 14px;
+  color: var(--ds-color-band-ink-muted);
+  font-size: var(--deals-tiny);
+}
+
+.band-chart-legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 5px;
+  border-radius: 2px;
+}
+
+.band-chart i.is-done {
+  background: var(--ds-color-band-data);
+}
+
+.band-chart i.is-plan {
+  background: var(--ds-color-band-data-plan);
+}
+
+.band-chart-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  min-height: 64px;
+  border-block-end: 1px solid var(--ds-color-band-edge);
+}
+
+.band-chart-bar {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  height: 100%;
+}
+
+.band-chart-bar i {
+  display: block;
+  min-height: 0;
+  border-radius: 3px 3px 0 0;
+}
+
+.band-chart-months {
+  display: flex;
+  gap: 12px;
+}
+
+.band-chart-months span {
+  flex: 1;
+  color: var(--ds-color-band-ink-muted);
+  font-size: var(--deals-tiny);
+  text-align: center;
+}
+
+.band-chart-months .is-now {
+  color: var(--ds-color-band-ink);
+  font-weight: var(--deals-weight-heading);
+}
+
+@media (max-width: 1279.98px) {
+  .overview-band {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .overview-band {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A link to a section's full list, on the right of its head. */
+.section-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ds-color-accent);
+  font-size: var(--deals-text);
+  font-weight: var(--deals-weight-heading);
+  text-decoration: none;
+}
+
+/* The pipeline: one grey stage per open stage, white cards lifted on it. */
 .pipeline {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--ds-space-12);
-  margin-bottom: var(--ds-space-24);
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
 }
 
 .pipeline-column {
   display: grid;
   align-content: start;
-  gap: var(--ds-space-8);
+  gap: 8px;
   min-width: 0;
-  padding: var(--ds-space-12);
-  border: var(--ds-size-border) solid var(--ds-color-line);
-  border-radius: var(--ds-radius-md);
+  padding: 10px;
+  border-radius: var(--deals-radius-column);
   background: var(--ds-color-surface-muted);
 }
 
 .pipeline-head {
   display: grid;
-  gap: var(--ds-space-2);
+  gap: 4px;
+  padding: 4px 6px;
 }
 
 .pipeline-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
+  color: var(--deals-ink);
+  font-family: inherit;
+  font-size: var(--deals-text);
+}
+
+.pipeline-count {
+  padding: 0 7px;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-color-surface);
+  box-shadow: var(--ds-shadow-control);
+  color: var(--deals-ink-text);
+  font-size: var(--deals-tiny);
+  font-weight: var(--deals-weight-heading);
+  line-height: 18px;
+}
+
+.pipeline-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .pipeline-sum {
+  color: var(--deals-ink);
+  font-weight: var(--deals-weight-heading);
   text-align: left;
-  font-weight: var(--ds-type-label-weight);
+}
+
+.pipeline-empty {
+  margin: 0;
+  padding: 0 6px 6px;
+}
+
+.pipeline-more {
+  padding: 0 6px;
+  color: var(--ds-color-accent);
+  font-size: var(--deals-small);
+  font-weight: var(--deals-weight-heading);
+  text-decoration: none;
 }
 
 .deal-cards,
@@ -646,18 +854,30 @@ h3 {
 
 .deal-card {
   display: grid;
-  gap: var(--ds-space-4);
+  gap: 2px;
   min-width: 0;
-  padding: var(--ds-space-12);
-  border: var(--ds-size-border) solid var(--ds-color-line);
-  border-radius: var(--ds-radius-sm);
-  background: var(--ds-color-surface);
-  transition: border-color var(--ds-duration-fast) ease;
+  padding: 11px 13px;
+  border-radius: var(--deals-radius-card);
+  background: var(--deals-card);
+  box-shadow: var(--deals-shadow-lifted);
+  transition: box-shadow 160ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .deal-card:hover {
+    box-shadow: var(--ds-shadow-ring), var(--ds-shadow-float);
+  }
 }
 
 .deal-card-title {
-  font-weight: var(--ds-type-label-weight);
+  color: var(--deals-ink);
+  font-weight: var(--deals-weight-strong);
+  line-height: 1.3;
   overflow-wrap: anywhere;
+}
+
+a.deal-card-title {
+  text-decoration: none;
 }
 
 .deal-card-company {
@@ -667,12 +887,94 @@ h3 {
 .deal-card-meta {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: var(--ds-space-4) var(--ds-space-8);
+  margin-top: 8px;
 }
 
 .deal-card-meta .num {
   text-align: left;
+}
+
+.deal-card-value {
+  font-weight: var(--deals-weight-heading);
+}
+
+.deal-tabs {
+  margin-bottom: var(--ds-space-12);
+}
+
+.overview-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-20);
+}
+
+/* Tables in cards, as in Lazurio: a title row, then the table. */
+.overview-tables {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.overview-table-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 16px;
+  font-family: inherit;
+  font-size: var(--deals-text);
+}
+
+.overview-table-title span {
+  color: var(--deals-ink-muted);
+  font-weight: var(--deals-weight-strong);
+}
+
+.overview-table-empty {
+  margin: 0;
+  padding: 0 16px 14px;
+}
+
+.overview-table .ds-table thead th {
+  border-block-start: 1px solid var(--deals-line-soft);
+}
+
+.overview-table td:first-child {
+  width: 100%;
+  max-width: 0;
+}
+
+.cell-name {
+  display: block;
+  overflow: hidden;
+  color: var(--deals-ink);
+  font-weight: var(--deals-weight-strong);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cell-sub {
+  display: block;
+  overflow: hidden;
+  color: var(--deals-ink-muted);
+  font-size: var(--deals-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.overview-table td:not(:first-child) {
+  white-space: nowrap;
+}
+
+@media (max-width: 1023.98px) {
+  .overview-tables {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .move-deal {
@@ -680,8 +982,12 @@ h3 {
   gap: var(--ds-space-8);
 }
 
-.move-deal .ds-select {
-  min-height: var(--ds-size-control-sm);
+.shell .move-deal .ds-select {
+  min-height: var(--deals-control);
+  background: var(--deals-frame);
+  box-shadow: none;
+  color: var(--deals-ink-muted);
+  font-size: var(--deals-small);
 }
 
 /* The forecast and the figures of a period. */
@@ -707,13 +1013,13 @@ h3 {
 }
 
 .figures dt {
-  color: var(--ds-color-ink-muted);
-  font-size: var(--ds-type-meta-size);
+  color: var(--deals-ink-muted);
+  font-size: var(--deals-small);
 }
 
 .figures dd {
   margin: 0;
-  font-weight: var(--ds-type-label-weight);
+  font-weight: var(--deals-weight-strong);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -747,7 +1053,7 @@ h3 {
 .loss-note {
   max-width: var(--ds-size-measure);
   margin: 0 0 var(--ds-space-8);
-  color: var(--ds-color-ink-muted);
+  color: var(--deals-ink-muted);
   white-space: pre-line;
 }
 
@@ -769,7 +1075,7 @@ h3 {
   display: grid;
   gap: var(--ds-space-4);
   padding-top: var(--ds-space-8);
-  border-top: var(--ds-size-border) solid var(--ds-color-line);
+  border-top: 0.5px solid var(--deals-line-strong);
   min-width: 0;
 }
 
@@ -786,7 +1092,7 @@ h3 {
 }
 
 .timeline-done .ds-check__label {
-  color: var(--ds-color-ink-muted);
+  color: var(--deals-ink-muted);
   text-decoration: line-through;
 }
 
@@ -875,4 +1181,29 @@ select,
   .ares-field .ds-field__label {
     display: none;
   }
+}
+
+/* A record with unsaved changes: its save stays in reach at the bottom of the screen. */
+.form-actions--pending {
+  position: sticky;
+  bottom: 12px;
+  z-index: 2;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--deals-radius-card);
+  background: var(--deals-card);
+  box-shadow:
+    0 0 0 0.5px var(--deals-line-strong),
+    0 12px 32px -8px color-mix(in srgb, var(--ds-color-ink) 16%, transparent);
+}
+
+.form-actions-note {
+  margin-inline-end: auto;
+  color: var(--deals-ink-muted);
+  font-size: var(--deals-text);
+}
+
+.close-deal-switch {
+  margin-inline-end: auto;
 }
