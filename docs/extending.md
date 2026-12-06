@@ -171,7 +171,7 @@ change. A third language is a third string in every pair and a third start in
 
 ## Stack profile releases
 
-The template follows the stack profile [`app-data@2027.04`](https://github.com/Lazurio/LazurioPlatform/blob/main/docs/stack-profiles.md#app-data):
+The template follows the stack profile [`app-data@2027.06`](https://github.com/Lazurio/LazurioPlatform/blob/main/docs/stack-profiles.md#app-data):
 exact versions of Bun, TypeScript, Vite, React, Biome, Zod, repository-db and
 module-kit (see `app/v3/package.json`). A **stack profile release** moves
 those versions together: one template release that updates `packageManager`,
@@ -189,6 +189,12 @@ the page Bun bundles in a development run. Only a run started with
 Lazurio's shell and `<lazurio-buddy version="dev">`; Lazurio removes the
 variable from every run it starts, so STAGING, production and the build in
 `dist/` get nothing.
+
+`@lazurio/module-kit` v0.10.0 (from v0.9.0 on): on an Application host the
+App listens on the unix socket the host names
+(`LAZURIO_RUNTIME_LISTENER_APP_SOCKET`), through `serveOptions` in
+`app/v3/src/server/serve.ts`, and in an Environment on host and port as
+before. `tests/start.test.ts` starts it both ways.
 
 When `@lazurio/repository-db` words its Draft & Publish card in English
 ([Lazurio/repository-db#40](https://github.com/Lazurio/repository-db/issues/40)),
