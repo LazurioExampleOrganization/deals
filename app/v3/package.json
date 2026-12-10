@@ -21,7 +21,7 @@
     "check": "bun run typecheck && bun run lint && bun run schema:check && bun run validate:data && bun test"
   },
   "dependencies": {
-    "@lazurio/module-kit": "github:Lazurio/module-kit#v0.12.1",
+    "@lazurio/module-kit": "github:Lazurio/module-kit#v0.6.0",
     "@lazurio/repository-db": "github:Lazurio/repository-db#v3.4.0",
     "@vitejs/plugin-react": "6.2.1",
     "design-system": "git+ssh://git@github.com/LazurioExampleOrganization/design-system.git#v2.1.0",

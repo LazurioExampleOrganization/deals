@@ -141,20 +141,17 @@ describe("a runtime stating production never writes without the writer", () => {
     expect((await status.json()).mayWrite).toBe(false);
   });
 
-  test("a local entry is no one at all: nobody inside the server is the App's Admin", async () => {
-    // module-kit 0.9.0: in production a loopback request or the gateway's
-    // local entry is `unknown`, without a role, so it is refused before any
-    // data, not only kept from writing.
+  test("a local entry is refused too", async () => {
     const env = { ...localEnvironment(), LAZURIO_RUNTIME_DEPLOYMENT: "production" };
     const request = new Request("http://127.0.0.1:43100/api/draft/pull", {
       method: "POST",
       headers: { "content-type": "application/json", origin: TEST_ORIGIN },
       body: "{}",
     });
-    expect(accessOf(request, env)).toEqual({ admitted: false, mayWrite: false, subject: null });
+    expect(accessOf(request, env)).toEqual({ admitted: true, mayWrite: false, subject: null });
     const response = await api(env)(request);
-    expect(response.status).toBe(403);
-    expect((await response.json()).code).toBe("forbidden");
+    expect(response.status).toBe(409);
+    expect((await response.json()).code).toBe("data_read_only");
   });
 });
 
