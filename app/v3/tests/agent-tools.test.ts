@@ -699,6 +699,63 @@ describe("the draft", () => {
   });
 });
 
+describe("one tool contract on both transports (Module Standard MS-15 to MS-17)", () => {
+  test("get_app_context names the module, the deployment, the entry, the role and whether it may write", async () => {
+    const writes = await mcpTool(setup(true).tools, "get_app_context", {}, user);
+    expect(writes.isError).toBe(false);
+    expect(writes.structured).toMatchObject({
+      module: "deals",
+      data_generation: "v3",
+      deployment: "production",
+      entry: "app",
+      app_role: "user",
+      can_write: true,
+      channel: "mcp",
+    });
+    const readOnly = await mcpTool(setup(false).tools, "get_app_context", {}, user);
+    expect(readOnly.structured).toMatchObject({ can_write: false });
+    const page = await pageTool(setup(true).tools, "get_app_context", {}, user);
+    expect(page.body).toMatchObject({ ok: true, data: { channel: "webmcp", can_write: true } });
+  });
+
+  test("/mcp and the page answer the same input with the same data, for reads, refusals and missing records", async () => {
+    // The page wraps a tool's data as { ok: true, data } and a refusal as
+    // { ok: false, … }; /mcp gives the data or the refusal as structured
+    // content. Only the channel the answer names differs.
+    const unwrap = (body: Record<string, unknown>) => (body.ok === true ? body.data : body);
+    const withoutChannel = (value: unknown) => {
+      if (value === null || typeof value !== "object" || Array.isArray(value)) return value;
+      const { channel: _channel, ...rest } = value as Record<string, unknown>;
+      return rest;
+    };
+    for (const [name, input] of [
+      ["get_app_context", {}],
+      ["find_deals", { status: "won" }],
+      ["get_deal", { id: "no-such-deal" }],
+      ["get_settings", {}],
+      ["find_deals", { status: "not-a-status" }],
+    ] as const) {
+      const viaMcp = await mcpTool(setup(true).tools, name, input, user);
+      const viaPage = await pageTool(setup(true).tools, name, input, user);
+      expect({ name, answer: withoutChannel(unwrap(viaPage.body)) }).toEqual({
+        name,
+        answer: withoutChannel(viaMcp.structured),
+      });
+    }
+  });
+
+  test("without a role both transports refuse with identity_unavailable", async () => {
+    const none = { role: "none" } as const;
+    const viaMcp = await mcpTool(setup(true).tools, "find_deals", {}, none).catch(
+      (error: Error) => ({ error: error.message }),
+    );
+    const viaPage = await pageTool(setup(true).tools, "find_deals", {}, none);
+    expect(viaPage.status).toBe(403);
+    expect(JSON.stringify(viaMcp)).toContain("identity_unavailable");
+    expect(JSON.stringify(viaPage.body)).toContain("identity_unavailable");
+  });
+});
+
 describe("the page", () => {
   test("calls the same tools with its own session and channel", async () => {
     const { tools, channels, audits } = setup(true);
