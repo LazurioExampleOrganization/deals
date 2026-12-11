@@ -1,0 +1,963 @@
+/* The quotes pages' layout; colours come from the design system's --ds-* tokens, sizes from styles/look.css. */
+
+/* List of quotes */
+.quotes-filters {
+  display: grid;
+  gap: var(--ds-space-8);
+  margin-bottom: var(--ds-space-16);
+  min-width: 0;
+}
+
+.quote-row-faded {
+  opacity: 0.6;
+}
+
+.quote-status-select .ds-select {
+  min-height: var(--ds-size-control-sm);
+  padding-block: 0;
+}
+
+.quote-board .board-column--muted {
+  opacity: 0.65;
+}
+
+.quote-card-head,
+.quote-card-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ds-space-8);
+}
+
+.quote-card-title {
+  font-weight: var(--deals-weight-strong);
+  overflow-wrap: anywhere;
+}
+
+/* Pickers in dialogs: a deal for a new quote, an item of the price list */
+.picker {
+  display: grid;
+  gap: var(--ds-space-12);
+}
+
+.picker-list {
+  display: grid;
+  gap: var(--ds-space-4);
+  max-height: min(60dvh, 480px);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.picker-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-12);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--ds-space-8) var(--ds-space-12);
+  border: 0.5px solid var(--deals-line-strong);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-color-surface);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.picker-option:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.picker-option:focus-visible {
+  outline: var(--ds-size-focus-width) solid var(--ds-color-focus);
+  outline-offset: var(--ds-size-focus-offset);
+}
+
+.picker-option-main {
+  display: grid;
+  gap: var(--ds-space-2);
+  min-width: 0;
+}
+
+.picker-option-name {
+  font-weight: var(--deals-weight-strong);
+  overflow-wrap: anywhere;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .picker-option:not(:disabled):hover {
+    border-color: var(--ds-color-line-strong);
+    background: var(--ds-color-surface-hover);
+  }
+}
+
+/* The quote editor */
+.quote-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+  align-items: start;
+  gap: var(--ds-space-24);
+}
+
+.quote-main,
+.quote-aside {
+  min-width: 0;
+}
+
+.quote-aside {
+  position: sticky;
+  top: var(--ds-space-16);
+}
+
+.quote-card-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-8) var(--ds-space-12);
+  margin-bottom: var(--ds-space-8);
+}
+
+.quote-card-heading h2 {
+  margin: 0;
+}
+
+/* A section of the quote: its name and total, a table of its lines, the
+   buttons that add a line. The table follows the width of the section (a
+   container query), not of the screen, because the summary beside it takes
+   part of a wide screen. Wide: one row per line under one header, the
+   columns shared by every row (subgrid). Narrow: a line wraps into two rows,
+   the name with its actions, then the numbers with their own labels. */
+.quote-section {
+  --quote-cell: var(--deals-control);
+  --quote-button: var(--deals-control);
+  --quote-actions: calc(3 * var(--quote-button));
+
+  display: grid;
+  gap: var(--ds-space-8);
+  padding-block: var(--ds-space-16);
+  border-top: 0.5px solid var(--deals-line-strong);
+  container: quote-section / inline-size;
+}
+
+.quote-section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-8);
+}
+
+.quote-section-label.ds-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 360px;
+  font-weight: var(--deals-weight-strong);
+}
+
+.quote-section-total {
+  margin-left: auto;
+  font-weight: var(--deals-weight-strong);
+}
+
+.shell .quote-section-head .ds-button {
+  width: var(--quote-button);
+  min-height: var(--quote-button);
+  padding: 0;
+  color: var(--deals-ink-muted);
+}
+
+.quote-section-empty {
+  margin: 0;
+}
+
+.quote-section-add,
+.quote-add-section-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-8);
+}
+
+.quote-add-section-form .ds-input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.quote-add-section {
+  padding-top: var(--ds-space-16);
+  border-top: 0.5px solid var(--deals-line-strong);
+}
+
+.quote-add-section-select {
+  max-width: 280px;
+}
+
+.quote-lines {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px 60px 96px minmax(104px, auto) var(--quote-actions);
+  column-gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quote-lines--discounts {
+  grid-template-columns: minmax(0, 1fr) 56px 60px 96px 52px minmax(104px, auto) var(--quote-actions);
+}
+
+.quote-lines--locked {
+  grid-template-columns: minmax(0, 1fr) 56px 60px 96px minmax(104px, auto);
+}
+
+.quote-lines--locked.quote-lines--discounts {
+  grid-template-columns: minmax(0, 1fr) 56px 60px 96px 52px minmax(104px, auto);
+}
+
+.quote-line {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: start;
+  padding-block: 6px;
+  border-top: 0.5px solid var(--deals-line);
+}
+
+.quote-line-numbers {
+  display: contents;
+}
+
+.quote-line-name {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.quote-line-numbers > label {
+  display: grid;
+  min-width: 0;
+}
+
+.quote-line-total {
+  display: grid;
+  justify-items: end;
+  min-width: 0;
+  padding-inline-start: var(--ds-space-8);
+  color: var(--deals-ink);
+  line-height: var(--quote-cell);
+}
+
+.quote-line-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.shell .quote-line-actions .ds-button {
+  width: var(--quote-button);
+  min-height: var(--quote-button);
+  padding: 0;
+  color: var(--deals-ink-muted);
+}
+
+/* The labels of the numbers show only when the header row is hidden. */
+.quote-line-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The header row: 12 px muted, each label over its field's text. */
+.quote-line-labels {
+  padding-block: 0 6px;
+  border-top: 0;
+  color: var(--deals-ink-muted);
+  font-size: var(--deals-small);
+  line-height: var(--deals-small-leading);
+  white-space: nowrap;
+}
+
+.quote-line-labels > .quote-line-name,
+.quote-line-labels .quote-line-unit {
+  padding-inline: 8px;
+}
+
+.quote-line-labels :is(.quote-line-qty, .quote-line-price, .quote-line-discount) {
+  padding-inline: 8px;
+  text-align: right;
+}
+
+.quote-line-labels .quote-line-total {
+  color: inherit;
+  line-height: inherit;
+}
+
+.quote-line-detail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.quote-line-code {
+  flex: none;
+  padding-inline: 8px;
+  color: var(--deals-ink-muted);
+  font-size: var(--deals-small);
+  line-height: var(--deals-small-leading);
+  white-space: nowrap;
+}
+
+/* Fields in the table: the field look of look.css, lighter. A hairline at
+   rest, the field's shadow and surface on hover and focus. */
+.shell :is(.quote-lines, .quote-section-head) :is(.ds-input, .ds-select) {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--quote-cell);
+  padding-inline: 8px;
+  border-radius: var(--deals-radius-button);
+  background: transparent;
+  box-shadow: var(--deals-ring);
+}
+
+.shell .quote-lines .ds-select {
+  padding-inline-end: 24px;
+}
+
+.shell .quote-lines .ds-select__chevron {
+  inset-inline-end: 6px;
+}
+
+/* The description sits quietly under the name: no ring until hovered. */
+.shell .quote-lines .quote-line-description.ds-input {
+  flex: 1 1 auto;
+  min-height: 22px;
+  box-shadow: none;
+  color: var(--deals-ink-text);
+  font-size: var(--deals-small);
+  line-height: var(--deals-small-leading);
+}
+
+/* A locked quote shows no empty description. */
+.shell .quote-lines .quote-line-description.ds-input:disabled:placeholder-shown {
+  display: none;
+}
+
+.shell :is(.quote-lines, .quote-section-head) :is(.ds-input, .ds-select):focus {
+  background: var(--deals-card);
+  box-shadow: var(--deals-shadow-field-focus);
+}
+
+.shell :is(.quote-lines, .quote-section-head) :is(.ds-input, .ds-select)[aria-invalid="true"] {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ds-color-danger) 55%, transparent);
+}
+
+.shell :is(.quote-lines, .quote-section-head) :is(.ds-input, .ds-select):disabled {
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .quote-line:not(.quote-line-labels):hover {
+    background: var(--deals-row-hover);
+  }
+
+  .shell :is(.quote-lines, .quote-section-head) :is(.ds-input, .ds-select):hover:not(:focus):not(:disabled) {
+    background: var(--deals-card);
+    box-shadow: var(--deals-shadow-field-hover);
+  }
+}
+
+/* A finger needs bigger targets, and a field under 16 px zooms the page. */
+@media (pointer: coarse) {
+  .quote-section {
+    --quote-cell: 36px;
+    --quote-button: 32px;
+  }
+
+  .shell .quote-lines .quote-line-description.ds-input {
+    min-height: 32px;
+    font-size: 16px;
+  }
+}
+
+/* The section's total stands over the lines' totals. */
+@container quote-section (min-width: 680px) {
+  .quote-section:not(.quote-section--locked) .quote-section-total {
+    margin-inline-end: calc(var(--quote-actions) + 6px);
+  }
+
+  /* An empty section's remove button stands in the column of the actions. */
+  .quote-section:not(.quote-section--locked) .quote-section-head:has(.ds-button) .quote-section-total {
+    margin-inline-end: calc(var(--quote-actions) - var(--quote-button) - 2px);
+  }
+}
+
+/* Narrow: the name and the actions, then the numbers with their labels. */
+@container quote-section (max-width: 679px) {
+  .quote-lines,
+  .quote-lines--discounts,
+  .quote-lines--locked,
+  .quote-lines--locked.quote-lines--discounts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .quote-line {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name actions"
+      "numbers numbers";
+    gap: 6px;
+    padding-block: var(--ds-space-8) var(--ds-space-12);
+  }
+
+  .quote-lines--locked .quote-line {
+    grid-template-areas:
+      "name"
+      "numbers";
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .quote-line-labels {
+    display: none;
+  }
+
+  .quote-line-name {
+    grid-area: name;
+  }
+
+  .quote-line-actions {
+    grid-area: actions;
+  }
+
+  .quote-line-numbers {
+    display: grid;
+    grid-area: numbers;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(96px, auto);
+    gap: 6px;
+  }
+
+  .quote-lines--discounts .quote-line-numbers {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(96px, auto);
+  }
+
+  .quote-line-numbers > label,
+  .quote-line-total {
+    gap: 2px;
+  }
+
+  .quote-line-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    color: var(--deals-ink-muted);
+    font-size: var(--deals-small);
+    line-height: var(--deals-small-leading);
+  }
+
+  .quote-line-total {
+    align-self: start;
+  }
+}
+
+/* Too narrow for five numbers in a row: the discount and the total wrap. */
+@container quote-section (max-width: 439px) {
+  .quote-lines--discounts .quote-line-numbers {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.3fr);
+    grid-template-areas:
+      "qty unit price"
+      "discount total total";
+  }
+
+  .quote-lines--discounts .quote-line-qty {
+    grid-area: qty;
+  }
+
+  .quote-lines--discounts .quote-line-unit {
+    grid-area: unit;
+  }
+
+  .quote-lines--discounts .quote-line-price {
+    grid-area: price;
+  }
+
+  .quote-lines--discounts .quote-line-discount {
+    grid-area: discount;
+  }
+
+  .quote-lines--discounts .quote-line-total {
+    grid-area: total;
+  }
+}
+
+.item-name {
+  position: relative;
+  min-width: 0;
+}
+
+.item-name-list {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + var(--ds-space-4));
+  z-index: var(--ds-z-dropdown);
+  max-height: 320px;
+  overflow-y: auto;
+  padding: var(--ds-space-4);
+  border: 0.5px solid var(--deals-line-strong);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-color-surface-raised);
+  box-shadow: var(--ds-shadow-float);
+}
+
+.item-name-option {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ds-space-12);
+  padding: var(--ds-space-8);
+  border-radius: var(--ds-radius-xs);
+  cursor: pointer;
+}
+
+.item-name-option.is-active {
+  background: var(--ds-color-surface-selected);
+}
+
+.item-name-option-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Summary */
+.quote-totals {
+  display: grid;
+  gap: var(--ds-space-4);
+  margin: 0 0 var(--ds-space-16);
+}
+
+.quote-totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ds-space-12);
+}
+
+.quote-totals dt {
+  color: var(--deals-ink-muted);
+}
+
+.quote-totals dd {
+  margin: 0;
+}
+
+.quote-totals-section dt {
+  padding-left: var(--ds-space-8);
+}
+
+.quote-totals-strong {
+  padding-top: var(--ds-space-4);
+  border-top: 0.5px solid var(--deals-line-strong);
+  font-weight: var(--deals-weight-strong);
+}
+
+.quote-totals-strong dt {
+  color: inherit;
+}
+
+.quote-summary-fields {
+  display: grid;
+  gap: var(--ds-space-12);
+  margin-bottom: var(--ds-space-16);
+}
+
+.quote-save {
+  display: grid;
+  gap: var(--ds-space-8);
+}
+
+.quote-save p {
+  margin: 0;
+}
+
+.quote-revisions {
+  display: grid;
+  gap: var(--ds-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quote-revisions li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-8);
+}
+
+/* Terms */
+.quote-terms-field {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ds-space-16);
+  margin-top: var(--ds-space-16);
+}
+
+.quote-terms-preview {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.quote-terms-preview-label {
+  display: block;
+  color: var(--deals-ink-muted);
+  font-size: var(--deals-text);
+  font-weight: var(--deals-weight-strong);
+}
+
+.terms-preview,
+.quote-sheet-terms-text {
+  overflow-wrap: anywhere;
+}
+
+.terms-preview h4,
+.quote-sheet-terms-text h4 {
+  margin: var(--ds-space-8) 0 var(--ds-space-4);
+  font-size: var(--deals-text);
+  font-weight: var(--deals-weight-strong);
+}
+
+.terms-preview p,
+.terms-preview ul,
+.quote-sheet-terms-text p,
+.quote-sheet-terms-text ul {
+  margin: 0 0 var(--ds-space-8);
+}
+
+.terms-preview ul,
+.quote-sheet-terms-text ul {
+  padding-left: var(--ds-space-20);
+}
+
+.quote-terms-areas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--ds-space-12) var(--ds-space-16);
+  margin-bottom: var(--ds-space-16);
+}
+
+/* Price list */
+.pricebook-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--deals-weight-strong);
+  text-align: start;
+  cursor: pointer;
+}
+
+.pricebook-open:focus-visible {
+  outline: var(--ds-size-focus-width) solid var(--ds-color-focus);
+  outline-offset: var(--ds-size-focus-offset);
+}
+
+.pricebook-form {
+  display: grid;
+  gap: var(--ds-space-16);
+}
+
+/* The printable quote: an A4 sheet on the screen, the only thing printed. */
+.quote-print-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--ds-space-8);
+  max-width: 210mm;
+  margin: 0 auto var(--ds-space-16);
+}
+
+.quote-print-notice {
+  max-width: 210mm;
+  margin: 0 auto var(--ds-space-16);
+}
+
+.quote-sheet {
+  display: grid;
+  gap: var(--ds-space-24);
+  max-width: 210mm;
+  min-height: 297mm;
+  margin: 0 auto;
+  padding: 18mm 16mm;
+  border: 0.5px solid var(--deals-line-strong);
+  border-radius: var(--ds-radius-xs);
+  background: var(--ds-color-surface);
+  box-shadow: var(--ds-shadow-float);
+  color: var(--ds-color-ink);
+  font-size: var(--ds-type-body-sm-size);
+  line-height: var(--ds-type-body-sm-leading);
+  align-content: start;
+}
+
+.quote-sheet p {
+  margin: 0;
+}
+
+.quote-sheet-head {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ds-space-24);
+}
+
+.quote-sheet-party {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.quote-sheet-label {
+  margin-bottom: var(--ds-space-4);
+  color: var(--deals-ink-muted);
+  font-size: var(--deals-small);
+  font-weight: var(--deals-weight-strong);
+  letter-spacing: 0;
+}
+
+.quote-sheet-name {
+  font-weight: var(--deals-weight-strong);
+}
+
+.quote-sheet-title h1 {
+  margin: 0;
+  font-family: inherit;
+  font-size: var(--ds-type-display-size);
+  font-weight: var(--ds-type-display-weight);
+  line-height: var(--ds-type-display-leading);
+}
+
+.quote-sheet-project {
+  margin-top: var(--ds-space-4);
+  font-size: var(--ds-type-lead-size);
+  overflow-wrap: anywhere;
+}
+
+.quote-sheet-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-8) var(--ds-space-24);
+  margin: var(--ds-space-12) 0 0;
+}
+
+.quote-sheet-meta dt {
+  color: var(--deals-ink-muted);
+  font-size: var(--deals-small);
+}
+
+.quote-sheet-meta dd {
+  margin: 0;
+  font-weight: var(--deals-weight-strong);
+}
+
+.quote-sheet-block {
+  min-width: 0;
+}
+
+.quote-sheet-block h2 {
+  margin: 0 0 var(--ds-space-8);
+  font-size: var(--ds-type-lead-size);
+  line-height: var(--ds-type-lead-leading);
+}
+
+.quote-sheet-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.quote-sheet-table th,
+.quote-sheet-table td {
+  padding: var(--ds-space-4) var(--ds-space-8);
+  border-bottom: 0.5px solid var(--deals-line-strong);
+  text-align: start;
+  vertical-align: top;
+}
+
+.quote-sheet-table th.num,
+.quote-sheet-table td.num {
+  text-align: right;
+}
+
+.quote-sheet-table thead th {
+  color: var(--deals-ink-muted);
+  font-size: var(--deals-small);
+  font-weight: var(--deals-weight-strong);
+}
+
+.quote-sheet-section th {
+  padding-top: var(--ds-space-12);
+  font-weight: var(--deals-weight-strong);
+}
+
+.quote-sheet-line-name {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.quote-sheet-line-description {
+  display: block;
+  color: var(--deals-ink-muted);
+  font-size: var(--deals-small);
+  overflow-wrap: anywhere;
+}
+
+.quote-sheet-totals {
+  display: grid;
+  justify-items: end;
+  gap: var(--ds-space-8);
+}
+
+.quote-sheet-totals dl {
+  display: grid;
+  gap: var(--ds-space-4);
+  min-width: min(100%, 320px);
+  margin: 0;
+}
+
+.quote-sheet-totals dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ds-space-16);
+}
+
+.quote-sheet-totals dd {
+  margin: 0;
+}
+
+.quote-sheet-grand {
+  padding-top: var(--ds-space-4);
+  border-top: var(--ds-size-border) solid var(--ds-color-line-strong);
+  font-size: var(--ds-type-lead-size);
+  font-weight: var(--deals-weight-strong);
+}
+
+.quote-sheet-note {
+  color: var(--deals-ink-muted);
+  text-align: end;
+}
+
+.quote-sheet-footer {
+  display: grid;
+  gap: var(--ds-space-2);
+  margin-top: var(--ds-space-24);
+  padding-top: var(--ds-space-8);
+  border-top: 0.5px solid var(--deals-line-strong);
+  color: var(--deals-ink-muted);
+  font-size: var(--deals-small);
+  overflow-wrap: anywhere;
+}
+
+/* Narrower screens: the summary goes under the editor. */
+@media (max-width: 1100px) {
+  .quote-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .quote-aside {
+    position: static;
+  }
+}
+
+/* A phone: one column of terms, the sheet without its margins. */
+@media (max-width: 720px) {
+  .quote-terms-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .quote-section-label.ds-input {
+    max-width: none;
+  }
+
+  .quote-sheet {
+    min-height: 0;
+    padding: var(--ds-space-16);
+  }
+
+  .quote-sheet-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .quote-sheet-lines {
+    min-width: 520px;
+    font-size: var(--deals-small);
+  }
+
+  /* A wide table of lines scrolls inside its block, never the page. */
+  .quote-sheet-block {
+    overflow-x: auto;
+  }
+
+  .quote-sheet-table th,
+  .quote-sheet-table td {
+    padding-inline: var(--ds-space-4);
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 14mm 16mm;
+
+    @bottom-right {
+      content: counter(page) " / " counter(pages);
+      font-size: 8pt;
+    }
+  }
+
+  body:has(.quote-print-page) {
+    background: none;
+  }
+
+  body:has(.quote-print-page) .shell {
+    display: block;
+    min-height: 0;
+  }
+
+  body:has(.quote-print-page) .sidebar,
+  body:has(.quote-print-page) .content-area > :not(.quote-print-page),
+  .quote-print-toolbar,
+  .quote-print-notice {
+    display: none;
+  }
+
+  body:has(.quote-print-page) .content-area {
+    padding: 0;
+  }
+
+  .quote-sheet {
+    max-width: none;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    font-size: 9.5pt;
+  }
+
+  .quote-sheet-table thead {
+    display: table-header-group;
+  }
+
+  .quote-sheet-table tr,
+  .quote-sheet-totals,
+  .quote-sheet-head {
+    break-inside: avoid;
+  }
+
+  .quote-sheet-block h2 {
+    break-after: avoid;
+  }
+}

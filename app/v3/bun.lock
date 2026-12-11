@@ -5,10 +5,10 @@
     "": {
       "name": "deals-app-v3",
       "dependencies": {
-        "@lazurio/module-kit": "github:Lazurio/module-kit#v0.6.0",
+        "@lazurio/module-kit": "github:Lazurio/module-kit#v0.10.0",
         "@lazurio/repository-db": "github:Lazurio/repository-db#v3.4.0",
         "@vitejs/plugin-react": "6.2.1",
-        "design-system": "git+ssh://git@github.com/LazurioExampleOrganization/design-system.git#v2.1.0",
+        "design-system": "github:LazurioTemplates/design-system#v3.1.0",
         "react": "19.3.1",
         "react-dom": "19.3.1",
         "vite": "8.3.5",
@@ -52,7 +52,7 @@
 
     "@emnapi/wasi-threads": ["@emnapi/wasi-threads@2.2.0", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw=="],
 
-    "@lazurio/module-kit": ["@lazurio/module-kit@github:Lazurio/module-kit#b3e34fe", {}, "Lazurio-module-kit-b3e34fe", "sha512-b56OFb9s/nkGsnh+4/DADKXavRv+Iler2xEshIv7cnTbNCkbCoqp+NRu3/28v2hr/fN4kvLAL/lctPpexLUBpA=="],
+    "@lazurio/module-kit": ["@lazurio/module-kit@github:Lazurio/module-kit#4ad928f", {}, "Lazurio-module-kit-4ad928f", "sha512-VxBbOqB1SbUjCDm1WB7E2F2Ef5rW5nLYu4J6b6aczMmkRN/AUF0Is2/dO/ZP7DGoXnlwfn+OJuAHzcybjxXxiA=="],
 
     "@lazurio/repository-db": ["@lazurio/repository-db@github:Lazurio/repository-db#f4f15a8", { "dependencies": { "yaml": "^2.8.0" }, "peerDependencies": { "react": ">=18" }, "optionalPeers": ["react"], "bin": { "repository-db": "./src/cli.ts" } }, "Lazurio-repository-db-f4f15a8", "sha512-MJm+QKeweW6Bt8oU5ks5UDYBF0BIW6OL7DBxiTvEEopHk/qzIjblSnQ+HRty13g510k8T0o/CtOtMkmEWLCXSA=="],
 
@@ -150,7 +150,7 @@
 
     "csstype": ["csstype@3.2.4", "", {}, "sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ=="],
 
-    "design-system": ["design-system@git+ssh://git@github.com/LazurioExampleOrganization/design-system.git#3c4f61424562680a31fc3a20a291ea9ecd1d77ba", { "peerDependencies": { "astro": "7.4.5", "react": "19.3.1" }, "optionalPeers": ["astro", "react"] }, "3c4f61424562680a31fc3a20a291ea9ecd1d77ba"],
+    "design-system": ["design-system@github:LazurioTemplates/design-system#dd4258f", { "peerDependencies": { "astro": "7.4.5", "react": "19.3.1" }, "optionalPeers": ["astro", "react"] }, "LazurioTemplates-design-system-dd4258f", "sha512-d+zrtA/3ar+bshmJHhynsmkqdQJbakYFHHX+Tu/15u/lIBsrGOFnsPYlTVFUmh1R8aeTutIos5opH4ysY1r/vA=="],
 
     "detect-libc": ["detect-libc@2.1.2", "", {}, "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ=="],
 

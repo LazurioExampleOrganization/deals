@@ -12,18 +12,29 @@ security fix.
 
 - **A new field or record rule.** Change the Zod schema in
   `app/v3/src/domain/`; the TypeScript type follows by itself. Add a new field
-  as optional so existing records stay valid, or ship a migration of the data
-  in the same release. Run `bun run schema:export` and copy the regenerated
+  as optional so existing records stay valid, or give the collection a new
+  `schemaVersion` and a step of the migration (`app/v3/src/cli/migrate.ts`,
+  `bun run migrate`, tested in `tests/migrate.test.ts`) in the same release.
+  Run `bun run schema:export` and copy the regenerated
   `templates/data-repo/schemas/` into the Organization's data repository in a
   pull request of its own. Update both starts in `app/v3/seed/`.
+- **A new collection** is one entry in `app/v3/src/domain/collections.ts`
+  (its directory name, its `schemaVersion` and its Zod schema), a field in
+  `DataSet`, an order in `ordered` (`app/v3/src/data/records.ts`), its labels
+  and its page in `record-store.ts` and `review-adapter.ts` (TypeScript asks
+  for each) and an empty directory in both `empty` starts; the
+  storage port's generic `list`, `get`, `save`, `saveAll` and `remove` serve
+  it without a new method.
 - **A rule across records** belongs to `app/v3/src/domain/rules.ts`, as an
   error (it stops a save and a publication) or a warning (it is shown). It
   speaks Czech and English and has its tests.
 - **A new figure of the forecast or the statistics** is a pure function in
   `app/v3/src/domain/forecast.ts` or `stats.ts`, with its numbers counted by
-  hand over the `sample` start in `tests/forecast.test.ts`. Amounts go
-  through `money.ts`: weighted amounts stay exact and are rounded half up once
-  per sum.
+  hand over the `sample` start in `tests/forecast.test.ts` or
+  `tests/stats.test.ts`. The forecast stays the payment plans of won deals
+  and the manual rows; a figure over open deals belongs to the statistics.
+  Amounts go through `money.ts`: every division rounds half up once, never
+  to the even neighbour.
 - **A new operation on the data** is a method of the storage port
   (`app/v3/src/data/store.ts`) named by the domain (`archiveDeal`, not
   `moveFile`), implemented in every store and covered by
@@ -74,7 +85,7 @@ Run `bun run check` and `bun run build` in `app/v3` before every pull request.
 
 The App takes its look from the Organization's design system, the package
 `design-system`, a dependency of `app/v3/package.json` on a released tag.
-This template depends on `github:LazurioTemplates/design-system#v2.2.0`;
+This template depends on `github:LazurioTemplates/design-system#v3.1.0`;
 `bun.lock` records the tag's commit and the archive's `sha512`, and `bun
 install --frozen-lockfile` installs exactly that. No file of the design system
 lives in this repository, and nothing imports it by a relative path (Module
@@ -85,11 +96,24 @@ Standard).
   (`design-system/react`): buttons, badges, alerts, tables, fields,
   checkboxes, switches, dialogs, the navigation and empty states. Its fonts
   come with the package; the page loads nothing from another origin.
-  `src/ui/styles.css` holds only the App's own layout and names only the
-  package's `--ds-*` tokens; `src/ui/locale.ts` takes the language by the
-  package's `resolveLocale()` and `readLazurioLocale()`.
+  `src/ui/locale.ts` takes the language by the package's `resolveLocale()`
+  and `readLazurioLocale()`.
+- **The App's frame** is the design system's App frame (`.ds-app` in
+  `src/ui/components/Layout.tsx`): a grey column with the module's stone
+  (`src/ui/stone.png`), the App's name and the Organization, the navigation,
+  and the page beside it with a page head. Inside it every component takes
+  the App's density from the design system: 32 px controls, 13.5 px text,
+  rounded-rectangle buttons and fields with a hairline ring, cards and tables
+  with a ring, lifted cards on the pipeline's grey columns, the deep band on
+  the overview and charts in the data colour.
+- **The App's look** (`src/ui/styles/look.css`, imported right after
+  `design-system/styles.css`) only names the design system's values for the
+  App's own layout (`--deals-*`): every colour, shadow, radius and size is a
+  `--ds-*` token, alone or mixed with transparency, so the design system
+  still sets the brand and both themes. The App's layout
+  (`src/ui/styles.css`, `src/ui/styles/*.css`) names only those two scales.
 - **A newer release of the design system** is a new tag in the dependency:
-  change `#v2.2.0`, run `bun install` and `bun run check`, read the release's
+  change `#v3.1.0`, run `bun install` and `bun run check`, read the release's
   `CHANGELOG.md`, look at the pages in both languages and both themes, and
   open a pull request that names the release.
 - **The Organization's own design system** (an adopted
@@ -126,7 +150,8 @@ git merge --no-ff <commit>
   system) stays the Organization's; the rest usually takes the template's side.
 - Read the release's `CHANGELOG.md` section: when the schemas changed, the data
   repository gets the regenerated `schemas/` (and any migration) in a pull
-  request of its own, merged together with the Module's.
+  request of its own, merged together with the Module's. 0.2.0 is such a
+  release: [`adoption.md`](adoption.md), "Taking 0.2.0".
 - `bun install --frozen-lockfile && bun run check && bun run build`, then a
   pull request. Merging it is the person's Publication.
 
@@ -146,7 +171,7 @@ change. A third language is a third string in every pair and a third start in
 
 ## Stack profile releases
 
-The template follows the stack profile [`app-data@2027.03`](https://github.com/Lazurio/LazurioPlatform/blob/main/docs/stack-profiles.md#app-data):
+The template follows the stack profile [`app-data@2027.06`](https://github.com/Lazurio/LazurioPlatform/blob/main/docs/stack-profiles.md#app-data):
 exact versions of Bun, TypeScript, Vite, React, Biome, Zod, repository-db and
 module-kit (see `app/v3/package.json`). A **stack profile release** moves
 those versions together: one template release that updates `packageManager`,
@@ -156,6 +181,20 @@ release. Between profile releases only patch versions with a security fix
 change. CI installs a pinned Lazurio CLI (`LAZURIO_VERSION` in
 `.github/workflows/check.yml`) for `lazurio module readiness`; a newer one is
 a change of that pin in a pull request of its own.
+
+Release 2027.04 adds the DEV frame of `@lazurio/module-kit` v0.7.0:
+`app/v3/bunfig.toml` registers `app/v3/src/dev-frame.ts` (`bunDevFramePlugin`) for
+the page Bun bundles in a development run. Only a run started with
+`LAZURIO_RUNTIME_SHELL_SCRIPT`, an agent's DEV run from a worktree, gets
+Lazurio's shell and `<lazurio-buddy version="dev">`; Lazurio removes the
+variable from every run it starts, so STAGING, production and the build in
+`dist/` get nothing.
+
+`@lazurio/module-kit` v0.10.0 (from v0.9.0 on): on an Application host the
+App listens on the unix socket the host names
+(`LAZURIO_RUNTIME_LISTENER_APP_SOCKET`), through `serveOptions` in
+`app/v3/src/server/serve.ts`, and in an Environment on host and port as
+before. `tests/start.test.ts` starts it both ways.
 
 When `@lazurio/repository-db` words its Draft & Publish card in English
 ([Lazurio/repository-db#40](https://github.com/Lazurio/repository-db/issues/40)),
@@ -178,9 +217,10 @@ move is planned, reviewed and reversible:
    the storage port over Dolt (per the profile `app-database`), and SQL
    migrations derived from the Zod schemas. Every write stores a new random
    value in the row's `revision` column, as v3 does in `record.revision`.
-   Settings, companies, contacts, deals and activities are flat records with a
-   stable id, so they map to rows; the stages and the loss reasons of the
-   settings become tables of their own.
+   Every collection holds flat records with a stable id, so they map to rows;
+   the stages, the loss reasons, the deal types and the billing entities of
+   the settings, a quote's lines and a deal's payments become tables of their
+   own.
 2. **Draft & Publish stays the same for people.** A draft is the person's
    working set or branch, publishing is `DOLT_COMMIT` with the author and a
    summary, the review comes from Dolt's diff tables. This mapping is to be

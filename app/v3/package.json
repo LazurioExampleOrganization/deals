@@ -1,7 +1,7 @@
 {
   "name": "deals-app-v3",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.8.0",
   "type": "module",
   "packageManager": "bun@1.4.4",
   "scripts": {
@@ -18,13 +18,14 @@
     "schema:check": "bun run src/cli/schema.ts --check",
     "validate:data": "bun run src/validate-data.ts seed/cs/empty seed/cs/sample seed/en/empty seed/en/sample",
     "validate:db": "bun run src/validate-data.ts ../../db/data",
+    "migrate": "bun run src/cli/migrate.ts",
     "check": "bun run typecheck && bun run lint && bun run schema:check && bun run validate:data && bun test"
   },
   "dependencies": {
-    "@lazurio/module-kit": "github:Lazurio/module-kit#v0.6.0",
+    "@lazurio/module-kit": "github:Lazurio/module-kit#v0.10.0",
     "@lazurio/repository-db": "github:Lazurio/repository-db#v3.4.0",
     "@vitejs/plugin-react": "6.2.1",
-    "design-system": "git+ssh://git@github.com/LazurioExampleOrganization/design-system.git#v2.1.0",
+    "design-system": "github:LazurioTemplates/design-system#v3.1.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "vite": "8.3.5",

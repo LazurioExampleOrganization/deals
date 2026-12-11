@@ -48,7 +48,7 @@ describe("module contract", () => {
     ]) {
       expect({ file, exists: existsSync(resolve(ROOT, file)) }).toEqual({ file, exists: true });
     }
-    expect(read("docs/extending.md")).toContain("app-data@2027.03");
+    expect(read("docs/extending.md")).toContain("app-data@2027.06");
     expect(read("docs/adoption.md")).toContain(
       "lazurio module create <Org>/<slug> --stack vite-react",
     );
@@ -111,7 +111,7 @@ describe("module contract", () => {
       zod: "4.6.7",
       "@biomejs/biome": "2.6.4",
       "@lazurio/repository-db": "github:Lazurio/repository-db#v3.4.0",
-      "@lazurio/module-kit": "github:Lazurio/module-kit#v0.6.0",
+      "@lazurio/module-kit": "github:Lazurio/module-kit#v0.10.0",
     });
     // bun.lock locks the design system exactly as package.json names it.
     const spec = packageJson.dependencies["design-system"];
@@ -224,7 +224,12 @@ describe("module contract", () => {
 
   test("carries the process for agents, the same for Codex and Claude Code", () => {
     const names = readdirSync(resolve(ROOT, ".agents/skills")).sort();
-    expect(names).toEqual(["close-deal", "create-deal-from-message", "weekly-pipeline-review"]);
+    expect(names).toEqual([
+      "close-deal",
+      "create-deal-from-message",
+      "prepare-quote",
+      "weekly-pipeline-review",
+    ]);
     expect(readdirSync(resolve(ROOT, ".claude/skills")).sort()).toEqual(names);
     const registry = createAgentTools({
       api: async () => Response.json({}),
@@ -253,7 +258,7 @@ describe("module contract", () => {
       expect(typeof JSON.parse(description)).toBe("string");
       // Every tool a skill names is one the App offers.
       const named = skill.match(
-        /`((?:find|get|check|create|update|move|add|discard|publish)_[a-z_]+)`/g,
+        /`((?:find|get|list|check|create|update|move|add|plan|mark|save|set|revise|discard|publish)_[a-z_]+)`/g,
       );
       for (const tool of named ?? []) {
         const bare = tool.replaceAll("`", "");
@@ -263,8 +268,9 @@ describe("module contract", () => {
           offered: true,
         });
       }
-      // A skill publishes only on the person's instruction.
+      // A skill publishes only on the person's instruction, and sends nothing.
       if (skill.includes("publish_draft")) expect(skill).toMatch(/Publikuj/);
+      expect(skill).toMatch(/## Never/);
       expect(read("AGENTS.md")).toContain(`.agents/skills/${name}/SKILL.md`);
     }
     // docs/agents.md names every tool with its effect.
@@ -320,6 +326,15 @@ describe("module contract", () => {
     expect(guide).not.toMatch(/gh api orgs\/<Org>\/teams/);
     expect(guide).toContain("`v3` of `<Org>/<slug>-data`");
     expect(guide).toContain("cannot be established yet");
+    // From the trial in the example Organization: a free plan is no missing
+    // right, no issue about unread rules, the default Team first, and the
+    // access of Teams named in the handoff.
+    expect(guide).toContain("Upgrade to GitHub Team");
+    expect(guide).toContain("what the\n   Organization's own working rules require");
+    expect(guide).toContain("never invent the rules you could not read");
+    expect(guide).not.toContain("require\n   no approval");
+    expect(guide).toContain('`"default": true`');
+    expect(guide).toMatch(/## Handoff[\s\S]*access of Teams in Přehled\nOrganizace/);
     expect(guide).toContain("**Who approves the pull requests.**");
     expect(guide).toContain("never propose a bypass");
     expect(guide).toContain("An existing pipeline under another name");
@@ -422,7 +437,7 @@ describe("module contract", () => {
 describe.skipIf(!TEMPLATE)("template contract (skipped in an adopted Module)", () => {
   test("the template pins the public design system", () => {
     expect(packageJson.dependencies["design-system"]).toBe(
-      "github:LazurioTemplates/design-system#v2.2.0",
+      "github:LazurioTemplates/design-system#v3.1.0",
     );
   });
 
@@ -439,11 +454,12 @@ describe.skipIf(!TEMPLATE)("template contract (skipped in an adopted Module)", (
         .sort();
     const cs = shots("cs");
     expect(cs).toEqual([
-      "company.webp",
       "deal.webp",
       "deals.webp",
+      "forecast.webp",
       "overview.webp",
-      "settings.webp",
+      "quote.webp",
+      "stats.webp",
     ]);
     expect(shots("en")).toEqual(cs);
     const readme = read("README.md");
