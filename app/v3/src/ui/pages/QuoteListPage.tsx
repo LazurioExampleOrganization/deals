@@ -3,7 +3,13 @@ import { useMemo, useState } from "react";
 import { localToday } from "../../domain/common.ts";
 import { sumAmounts } from "../../domain/money.ts";
 import { PERIOD_LABELS, type PeriodPreset, periodOf } from "../../domain/periods.ts";
-import { isLive, QUOTE_STATUSES, type Quote, type QuoteStatus } from "../../domain/quote.ts";
+import {
+  canChangeStatus,
+  isLive,
+  QUOTE_STATUSES,
+  type Quote,
+  type QuoteStatus,
+} from "../../domain/quote.ts";
 import type { AppData } from "../App.tsx";
 import { api, type Stored } from "../api.ts";
 import { Board, ChipChoice, StatTile, useViewMode, ViewToggle } from "../components/Board.tsx";
@@ -190,7 +196,7 @@ export function QuoteListPage({
       width: 150,
       interactive: true,
       render: (entry) =>
-        canWrite ? (
+        canWrite && entry.value.status !== "superseded" ? (
           <div
             className={`ds-select-wrap quote-status-select stage-pill stage-pill--${QUOTE_STATUS_TONES[entry.value.status]}`}
           >
@@ -204,7 +210,9 @@ export function QuoteListPage({
               )}
               onChange={(event) => void setStatus(entry, event.target.value as QuoteStatus)}
             >
-              {QUOTE_STATUSES.map((status) => (
+              {QUOTE_STATUSES.filter(
+                (status) => status === entry.value.status || canChangeStatus(entry.value, status),
+              ).map((status) => (
                 <option key={status} value={status}>
                   {t.of(QUOTE_STATUS_LABELS[status])}
                 </option>
@@ -381,6 +389,7 @@ export function QuoteListPage({
             })}
             cardKey={(entry) => entry.value.id}
             cardHref={(entry) => href({ page: "quote", id: entry.value.id })}
+            accepts={(entry, status) => canChangeStatus(entry.value, status as QuoteStatus)}
             onMove={(entry, status) => void setStatus(entry, status as QuoteStatus)}
             renderCard={(entry) => (
               <>

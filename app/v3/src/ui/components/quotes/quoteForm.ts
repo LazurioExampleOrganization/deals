@@ -1,13 +1,17 @@
 import { slugify } from "../../../domain/common.ts";
 import type { Company } from "../../../domain/company.ts";
-import { lineAmount, parseMoney, parseScaled } from "../../../domain/money.ts";
+import { lineAmount, MAX_AMOUNT, parseMoney, parseScaled } from "../../../domain/money.ts";
 import type { PricebookItem } from "../../../domain/pricebook.ts";
 import {
   type CommercialTerms,
   CUSTOMER_SCOPES,
+  excessiveAmounts,
+  isIssued,
   nextLineId,
   type Quote,
   type QuoteLine,
+  type QuoteTotals,
+  quoteTotals,
   TERMS_AREAS,
   TERMS_CHOICES,
   type TermsArea,
@@ -115,10 +119,10 @@ export function parsePercent(text: string, locale: Locale): number | null {
   return value;
 }
 
-/** A typed amount in haléře, zero or more; null otherwise. */
+/** A typed amount in haléře, from zero to the most an amount may be; null otherwise. */
 export function parseAmount(text: string, locale: Locale): number | null {
   const value = parseMoney(text, locale);
-  if (value === null || value < 0) return null;
+  if (value === null || value < 0 || value > MAX_AMOUNT) return null;
   return value;
 }
 
@@ -213,6 +217,30 @@ export function lineFromItem(
   };
 }
 
+/**
+ * A line turned into another price list item: its name, unit and price, and
+ * its description too, unless the person wrote their own. A description still
+ * the same as the item the line came from describes that item, not the new one.
+ */
+export function lineWithItem(
+  line: LineForm,
+  item: PricebookItem,
+  pricebook: readonly PricebookItem[],
+  locale: Locale,
+): LineForm {
+  const from = pricebook.find((entry) => entry.id === line.pricebookItemId);
+  const own =
+    line.description.trim() !== "" && line.description.trim() !== (from?.description ?? "").trim();
+  return {
+    ...line,
+    pricebookItemId: item.id,
+    name: item.name,
+    description: own ? line.description : (item.description ?? ""),
+    unit: item.unit,
+    unitPrice: formatEditAmount(item.unitPrice, locale),
+  };
+}
+
 /** An empty line of the person's own. */
 export function customLine(
   sectionId: string,
@@ -249,6 +277,8 @@ export interface LineProblems {
   unit?: true;
   unitPrice?: true;
   discount?: true;
+  /** Price and quantity are valid, their product is too large to count. */
+  amount?: true;
 }
 
 export interface QuoteProblems {
@@ -259,6 +289,8 @@ export interface QuoteProblems {
   ico?: true;
   vatRate?: true;
   changeReserve?: true;
+  /** Every line fits, their sum is too large to count. */
+  total?: true;
   lines: Record<string, LineProblems>;
   /** Whether anything at all is wrong. */
   any: boolean;
@@ -283,10 +315,25 @@ export function parsedLine(line: LineForm, locale: Locale): QuoteLine | null {
   };
 }
 
-/** The amount of a line as typed, or null while it is not valid. */
+/** The amount of a line as typed, or null while it is not valid or too large. */
 export function lineFormAmount(line: LineForm, locale: Locale): number | null {
   const parsed = parsedLine(line, locale);
-  return parsed ? lineAmount(parsed.unitPrice, parsed.quantity, parsed.discount ?? 0) : null;
+  if (!parsed || excessiveAmounts([parsed])) return null;
+  return lineAmount(parsed.unitPrice, parsed.quantity, parsed.discount ?? 0);
+}
+
+/** The sum of the valid lines of a section, or null when it is too large. */
+export function linesFormAmount(lines: readonly LineForm[], locale: Locale): number | null {
+  const parsed = parsedLines(lines, locale);
+  if (excessiveAmounts(parsed)) return null;
+  return parsed.reduce(
+    (sum, line) => sum + lineAmount(line.unitPrice, line.quantity, line.discount ?? 0),
+    0,
+  );
+}
+
+function parsedLines(lines: readonly LineForm[], locale: Locale): QuoteLine[] {
+  return lines.flatMap((line) => parsedLine(line, locale) ?? []);
 }
 
 export function problemsOf(form: QuoteForm, locale: Locale): QuoteProblems {
@@ -310,26 +357,33 @@ export function problemsOf(form: QuoteForm, locale: Locale): QuoteProblems {
     if (!line.unit.trim()) found.unit = true;
     if (parseAmount(line.unitPrice, locale) === null) found.unitPrice = true;
     if (line.discount.trim() && parsePercent(line.discount, locale) === null) found.discount = true;
+    const parsed = parsedLine(line, locale);
+    if (parsed && excessiveAmounts([parsed])) found.amount = true;
     if (Object.keys(found).length > 0) {
       problems.lines[line.id] = found;
       problems.any = true;
     }
   }
+  const excessive = excessiveAmounts(parsedLines(form.lines, locale));
+  if (excessive && excessive.lines.length === 0) flag("total");
   return problems;
 }
 
 /** The lines and numbers of the form that parse, for the live totals. */
-export function previewOf(form: QuoteForm, locale: Locale) {
+function previewOf(form: QuoteForm, locale: Locale) {
   return {
     sections: form.sections,
-    lines: form.lines.flatMap((line) => {
-      const parsed = parsedLine(line, locale);
-      return parsed ? [parsed] : [];
-    }),
+    lines: parsedLines(form.lines, locale),
     vatRate: parsePercent(form.vatRate, locale) ?? 0,
     reverseCharge: form.reverseCharge,
     changeReserve: parseAmount(form.changeReserve, locale) ?? 0,
   };
+}
+
+/** The live totals of the form, or null while an amount is too large to count. */
+export function previewTotals(form: QuoteForm, locale: Locale): QuoteTotals | null {
+  const preview = previewOf(form, locale);
+  return excessiveAmounts(preview.lines) ? null : quoteTotals(preview);
 }
 
 const optional = (value: string) => {
@@ -346,7 +400,8 @@ function withoutUndefined<T extends Record<string, unknown>>(value: T): T {
  * null while `problemsOf` finds something wrong.
  */
 export function buildQuote(base: Quote, form: QuoteForm, locale: Locale): Quote | null {
-  if (problemsOf(form, locale).any) return null;
+  const issued = isIssued(base);
+  if (!issued && problemsOf(form, locale).any) return null;
   const lines = form.lines.map((line) => parsedLine(line, locale) as QuoteLine);
   const address = withoutUndefined({
     street: optional(form.customer.street),
@@ -387,6 +442,15 @@ export function buildQuote(base: Quote, form: QuoteForm, locale: Locale): Quote 
     base.commercialTerms !== undefined ||
     commercial.customerScope !== "unresolved" ||
     Object.keys(commercial).length > 1;
+  const recorded = {
+    ...(commercialSet ? { commercialTerms: commercial } : {}),
+    ...(optional(form.note) ? { note: form.note.trim() } : {}),
+  };
+  if (issued) {
+    // What the customer got stays exactly as it is stored.
+    const { commercialTerms: _terms, note: _note, ...offered } = base;
+    return { ...offered, ...recorded };
+  }
   const reserve = form.changeReserve.trim() ? parseAmount(form.changeReserve, locale) : 0;
   const {
     validUntil: _validUntil,
@@ -413,7 +477,6 @@ export function buildQuote(base: Quote, form: QuoteForm, locale: Locale): Quote 
     lines,
     ...(reserve ? { changeReserve: reserve } : {}),
     ...(Object.keys(terms).length > 0 ? { terms } : {}),
-    ...(commercialSet ? { commercialTerms: commercial } : {}),
-    ...(optional(form.note) ? { note: form.note.trim() } : {}),
+    ...recorded,
   };
 }

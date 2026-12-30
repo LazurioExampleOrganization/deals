@@ -222,7 +222,7 @@ Show the person, in their language and in a few lines:
   lost, four reasons, three deal types, one placeholder entity, 21 % VAT, 30
   days, 14 days to pay, CZK, ARES off), and they change it later under
   Nastavení / Settings and Obchodníci / Salespeople; the price list starts
-  empty and is filled in Ceník / Price list or by a CSV import;
+  empty and is filled in Ceník / Price list;
 - the pull requests that will wait for them.
 
 Go on only after the person confirms this plan.
@@ -419,7 +419,9 @@ language, one at a time, and only as far as they want now:
    What you cannot find, ask for with the question tool; never invent a
    company's details, a salesperson, a price or a deal.
 3. Prepare the change as a draft of the App (or an import with its preview),
-   show it, and publish only on the person's word.
+   show it, and publish only on the person's word. The settings, the
+   salespeople and the price list have no writing tool and no import: prepare
+   the values and the person enters them on the step's page.
 
 The step "Mail and your agent" needs the person's mail connected in Lazurio
 (Integrations); when it is not, send them the link to its card and go on
@@ -479,7 +481,7 @@ publishes.
 6. **After it, in the App.** The person sets who left to inactive under
    Obchodníci / Salespeople, adds the deal types, the billing entities and
    the quote defaults under Nastavení / Settings, fills the price list
-   (Ceník / Price list, or a CSV import) and plans the payments of the won
+   (Ceník / Price list) and plans the payments of the won
    deals that should count in the forecast (Forecast, „Nezařazené“ /
    „Unassigned“). Each of those is a draft, published only on the person's
    instruction.

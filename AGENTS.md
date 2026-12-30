@@ -161,8 +161,8 @@ tag.
 - Adopted from LazurioTemplates/deals v0.1.1, commit
   `72dba6a36d52282158e3067e3811b6d2c15f0d94`, under MIT.
   Preserve this commit as an ancestor when taking future template releases.
-- Template release taken last: v0.8.1, commit
-  `415a799b1a8239fae9354795760ba66317cc2311`.
+- Template release taken last: v0.9.0, commit
+  `72f2eda6d7f6538269cad5486bf7deccd53a683f`.
 - This copy belongs to Lazurio Example Organization. Repository text and the
   initial fictional companies, contacts, deals and activities are English.
 - The Workspace Team has Write access. Pull requests are assigned to

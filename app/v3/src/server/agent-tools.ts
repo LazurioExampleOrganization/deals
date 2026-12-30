@@ -112,8 +112,8 @@ export const TOOL_DESCRIPTIONS = {
     "Returns one revision of a quote whole, with its record revision for save_quote, its totals (lines, sections, without VAT, VAT, with VAT, discount, reserve), the other revisions of the same number and its deal.",
   ),
   get_forecast: localized(
-    "Forecast: platby z plánů plateb vyhraných případů a ruční řádky za rok (výchozí letošní), po měsících a čtvrtletích, se stavem (planned, invoiced, overdue, paid), součty vyfakturováno, zaplaceno a po splatnosti, skupiny podle obchodníka, typu zakázky a fakturační firmy a vyhrané případy bez plánu (unassigned). Filtry owner_id, deal_type_id, billing_entity_id. Částky v haléřích.",
-    "The forecast: the payments of won deals' payment plans and the manual rows of a year (this year by default), by month and quarter, each with its state (planned, invoiced, overdue, paid), the totals invoiced, paid and overdue, groups by salesperson, deal type and billing entity, and the won deals without a plan (unassigned). Filters owner_id, deal_type_id, billing_entity_id. Amounts in minor units.",
+    "Forecast: platby z plánů plateb vyhraných případů a ruční řádky za rok (výchozí letošní), po měsících a čtvrtletích, se stavem (planned, invoiced, overdue, paid), součty vyfakturováno, zaplaceno a po splatnosti, skupiny podle obchodníka, typu zakázky a fakturační firmy, platby po splatnosti ze všech let (overdue) a vyhrané případy bez plánu (unassigned). Filtry owner_id, deal_type_id, billing_entity_id. Částky v haléřích.",
+    "The forecast: the payments of won deals' payment plans and the manual rows of a year (this year by default), by month and quarter, each with its state (planned, invoiced, overdue, paid), the totals invoiced, paid and overdue, groups by salesperson, deal type and billing entity, the overdue payments of every year (overdue) and the won deals without a plan (unassigned). Filters owner_id, deal_type_id, billing_entity_id. Amounts in minor units.",
   ),
   get_stats: localized(
     "Statistiky za období (výchozí posledních 90 dní) proti předchozímu stejně dlouhému: vyhrané, ztracené, nové případy a nabídky, konverze v bazických bodech, průměrná výhra a cyklus, otevřená pipeline, žebříček obchodníků, počty podle fáze a ztracené podle důvodu. Filtry owner_id a deal_type_id.",
@@ -136,8 +136,8 @@ export const TOOL_DESCRIPTIONS = {
     "Changes a deal's details (not its stage) as a draft. It needs the revision the agent started from; a stale one ends in record_changed with current_revision. While the deal has a quote with lines, its value follows its primary quote.",
   ),
   move_deal_stage: localized(
-    "Přesune obchodní případ do jiné fáze jako koncept. Vyhráno potřebuje hodnotu a datum uzavření a může rovnou naplánovat platby (payments), jinak případ čeká ve forecastu mezi nezařazenými; ztraceno potřebuje důvod z nastavení a datum; otevřená fáze případ znovu otevře a plán plateb zapomene.",
-    "Moves a deal to another stage as a draft. Won needs the value and the closing date and may plan the payments at once (payments), else the deal waits among the unassigned of the forecast; lost needs a reason from the settings and the date; an open stage reopens the deal and forgets its payment plan.",
+    "Přesune obchodní případ do jiné fáze jako koncept. Vyhráno potřebuje hodnotu a datum uzavření a může rovnou naplánovat platby (payments), jinak případ čeká ve forecastu mezi nezařazenými; ztraceno potřebuje důvod z nastavení a datum; otevřená fáze případ znovu otevře a plán plateb zapomene. Hodnota se řídí nabídkou, když ji případ má (jinou odmítne value_follows_quote); vyfakturovanou ani zaplacenou platbu přesun neztratí (payment_settled).",
+    "Moves a deal to another stage as a draft. Won needs the value and the closing date and may plan the payments at once (payments), else the deal waits among the unassigned of the forecast; lost needs a reason from the settings and the date; an open stage reopens the deal and forgets its payment plan. The value follows the quote while the deal has one (another is refused with value_follows_quote); a move never loses an invoiced or paid payment (payment_settled).",
   ),
   plan_payments: localized(
     "Naplánuje, jak se vyhraný případ fakturuje po měsících, jako koncept: vlastní platby (součet musí dát hodnotu případu), nebo first_month s count či shares (podíly v bazických bodech) a rozdělení spočítá aplikace, nebo unassigned: true vrátí případ mezi nezařazené. Vystavenou nebo zaplacenou platbu nechá, jak je.",
@@ -172,12 +172,12 @@ export const TOOL_DESCRIPTIONS = {
     "Creates a new quote of a deal (revision 1, status draft) as a draft: the customer from the deal's company, the defaults of the settings and lines from the price list (items) with quantity and discount. The deal's value then follows the quote. It sends nothing to the customer.",
   ),
   save_quote: localized(
-    "Uloží celou revizi nabídky (record z get_quote, upravený) jako koncept, z revize záznamu, ze které agent vycházel. Zákazníkovi nic neposílá.",
-    "Saves a whole revision of a quote (the record from get_quote, changed) as a draft, from the record revision the agent started from. It sends nothing to the customer.",
+    "Uloží celou revizi nabídky (record z get_quote, upravený) jako koncept, z revize záznamu, ze které agent vycházel. U odeslané nebo schválené uloží jen interní poznámku a záznam o přijetí podmínek, nahrazenou ani zrušenou neuloží (quote_frozen); změnu nabídky zapiš do nové revize (revise_quote). Obchodní případ ani stav nemění. Zákazníkovi nic neposílá.",
+    "Saves a whole revision of a quote (the record from get_quote, changed) as a draft, from the record revision the agent started from. Of a sent or approved quote it saves only the internal note and the record of the accepted terms, of a superseded or cancelled one nothing (quote_frozen); write a change of the offer into a new revision (revise_quote). It changes neither the deal nor the status. It sends nothing to the customer.",
   ),
   set_quote_status: localized(
-    "Změní stav nabídky jako koncept: active zapíše den odeslání (jen když ji člověk opravdu poslal), approved den schválení a nabídka se stane hlavní nabídkou případu, cancelled ji zruší. Nic neposílá.",
-    "Changes the status of a quote as a draft: active records the day it was sent (only when the person really sent it), approved the day it was approved and makes it the deal's primary quote, cancelled cancels it. It sends nothing.",
+    "Změní stav nabídky jako koncept: active zapíše den odeslání (jen když ji člověk opravdu poslal), approved den schválení a nabídka se stane hlavní nabídkou případu, cancelled ji zruší. Nahrazené revizi (superseded) stav změnit nejde a odeslaná nebo schválená se nevrací na koncept (quote_frozen). Nic neposílá.",
+    "Changes the status of a quote as a draft: active records the day it was sent (only when the person really sent it), approved the day it was approved and makes it the deal's primary quote, cancelled cancels it. The status of a superseded revision cannot change, and a sent or approved quote is no draft again (quote_frozen). It sends nothing.",
   ),
   revise_quote: localized(
     "Založí další revizi nabídky jako koncept, zkopírovanou z poslední revize téhož čísla; aktivní poslední revize se tím nahradí (superseded).",
@@ -854,6 +854,11 @@ export function createAgentTools(options: AgentToolsOptions): ToolRegistry {
     return { ok: true, stored };
   };
   const at = (base: string, id: string) => `${base}/${encodeURIComponent(id)}`;
+  const settledText = (kept: string[]) =>
+    say(
+      `Platby ${kept.join(", ")} jsou vyfakturované nebo zaplacené: nechte je se stejným id, měsícem a částkou, nebo je nejdřív vezměte zpět (mark_payment).`,
+      `The payments ${kept.join(", ")} are invoiced or paid: keep them with the same id, month and amount, or take them back first (mark_payment).`,
+    );
   const invalid = (message: string): ToolResult<object> => ({
     ok: false,
     reason: "invalid_input",
@@ -1473,9 +1478,20 @@ export function createAgentTools(options: AgentToolsOptions): ToolRegistry {
           // Won with payments plans them; without, the deal waits unassigned.
           let paymentPlan: PaymentPlan | undefined;
           if (stage.kind === "won" && move.payments) {
-            const planned = plannedPayments(move.payments, []);
-            if ("payments" in planned)
-              paymentPlan = { status: "planned", payments: planned.payments };
+            const found = await current<Deal>(
+              context,
+              at("/api/deals", move.id),
+              move.base_revision,
+            );
+            if (!found.ok) return found;
+            const before = found.stored.value.paymentPlan;
+            const planned = plannedPayments(move.payments, before?.payments ?? []);
+            if (!("payments" in planned)) return invalid(settledText(planned.kept));
+            paymentPlan = {
+              status: "planned",
+              ...(before?.reverseCharge ? { reverseCharge: true } : {}),
+              payments: planned.payments,
+            };
           }
           return saved(
             await request(context, `${at("/api/deals", move.id)}/stage`, {
@@ -1536,12 +1552,7 @@ export function createAgentTools(options: AgentToolsOptions): ToolRegistry {
           if (input.payments) {
             const planned = plannedPayments(input.payments, before);
             if (!("payments" in planned)) {
-              return invalid(
-                say(
-                  `Platby ${planned.kept.join(", ")} jsou vyfakturované nebo zaplacené: nechte je se stejným id, měsícem a částkou, nebo je nejdřív vezměte zpět (mark_payment).`,
-                  `The payments ${planned.kept.join(", ")} are invoiced or paid: keep them with the same id, month and amount, or take them back first (mark_payment).`,
-                ),
-              );
+              return invalid(settledText(planned.kept));
             }
             payments = planned.payments;
           } else {
@@ -1745,31 +1756,19 @@ export function createAgentTools(options: AgentToolsOptions): ToolRegistry {
             body: {
               dealId: deal_id,
               ...(title ? { title } : {}),
-              ...(items ? { pricebookItemIds: items.map((item) => item.pricebook_item_id) } : {}),
+              ...(items
+                ? {
+                    items: items.map((item) => ({
+                      pricebookItemId: item.pricebook_item_id,
+                      quantity: item.quantity,
+                      discount: item.discount,
+                    })),
+                  }
+                : {}),
             },
           });
           if (!created.ok) return created;
-          let stored = created.data as Stored<Quote>;
-          // The lines come with a quantity of one; set what the agent stated.
-          const changed = (items ?? []).some(
-            (item) => (item.quantity ?? 1) !== 1 || (item.discount ?? 0) !== 0,
-          );
-          if (changed && items) {
-            const lines = stored.value.lines.map((entry, index) => {
-              const item = items[index];
-              return {
-                ...entry,
-                ...(item?.quantity !== undefined ? { quantity: item.quantity } : {}),
-                ...(item?.discount ? { discount: item.discount } : {}),
-              };
-            });
-            const again = await request(context, at("/api/quotes", stored.value.id), {
-              method: "PUT",
-              body: { record: { ...stored.value, lines }, baseRevision: stored.revision },
-            });
-            if (!again.ok) return again;
-            stored = again.data as Stored<Quote>;
-          }
+          const stored = created.data as Stored<Quote>;
           return {
             ok: true,
             data: {

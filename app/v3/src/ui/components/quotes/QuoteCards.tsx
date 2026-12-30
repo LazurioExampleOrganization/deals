@@ -1,4 +1,5 @@
 import { Switch } from "design-system/react";
+import { MAX_AMOUNT } from "../../../domain/money.ts";
 import {
   CUSTOMER_SCOPES,
   type QuoteTotals,
@@ -21,28 +22,34 @@ export function QuoteSummary({
   totals,
   problems,
   currency,
+  closed,
   children,
 }: {
   form: QuoteForm;
   update: Patch;
-  totals: QuoteTotals;
+  /** Null while a line or their sum is too large to count. */
+  totals: QuoteTotals | null;
   problems: QuoteProblems;
   currency: string;
+  /** What the quote offers takes no input: it was sent or approved. */
+  closed: boolean;
   children?: React.ReactNode;
 }) {
   const t = useT();
   const f = useFormat(currency);
+  const amount = (value: number | undefined) =>
+    value === undefined ? <span className="danger">–</span> : f.money(value);
   return (
     <article className="ds-card quote-summary">
       <h2>{t("Souhrn", "Summary")}</h2>
       <dl className="quote-totals">
-        {totals.sections.map((section) => (
+        {totals?.sections.map((section) => (
           <div key={section.sectionId} className="quote-totals-section">
             <dt>{section.label}</dt>
             <dd className="num">{f.money(section.amount)}</dd>
           </div>
         ))}
-        {totals.discount > 0 ? (
+        {totals && totals.discount > 0 ? (
           <div>
             <dt>{t("Slevy", "Discounts")}</dt>
             <dd className="num">−{f.money(totals.discount)}</dd>
@@ -50,7 +57,7 @@ export function QuoteSummary({
         ) : null}
         <div className="quote-totals-strong">
           <dt>{t("Celkem bez DPH", "Total excl. VAT")}</dt>
-          <dd className="num">{f.money(totals.subtotal)}</dd>
+          <dd className="num">{amount(totals?.subtotal)}</dd>
         </div>
         <div>
           <dt>
@@ -58,14 +65,22 @@ export function QuoteSummary({
               ? t("DPH (přenesená povinnost)", "VAT (reverse charge)")
               : t("DPH", "VAT")}
           </dt>
-          <dd className="num">{f.money(totals.vat)}</dd>
+          <dd className="num">{amount(totals?.vat)}</dd>
         </div>
         <div className="quote-totals-strong">
           <dt>{t("Celkem s DPH", "Total incl. VAT")}</dt>
-          <dd className="num">{f.money(totals.total)}</dd>
+          <dd className="num">{amount(totals?.total)}</dd>
         </div>
       </dl>
-      <div className="quote-summary-fields">
+      {problems.total ? (
+        <p className="ds-field__error">
+          {t(
+            `Součet položek je víc než ${f.money(MAX_AMOUNT)}. Zmenšete některou položku.`,
+            `The sum of the items is more than ${f.money(MAX_AMOUNT)}. Lower one of the items.`,
+          )}
+        </p>
+      ) : null}
+      <fieldset className="quote-summary-fields" disabled={closed}>
         <Field
           label={t("Sazba DPH (%)", "VAT rate (%)")}
           error={problems.vatRate ? t("0 až 100.", "0 to 100.") : undefined}
@@ -107,11 +122,11 @@ export function QuoteSummary({
             onChange={(event) => update({ changeReserve: event.target.value })}
           />
         </Field>
-      </div>
+      </fieldset>
       <dl className="quote-totals">
         <div className="quote-totals-strong">
           <dt>{t("Plánovací rozpočet", "Planning budget")}</dt>
-          <dd className="num">{f.money(totals.planning)}</dd>
+          <dd className="num">{amount(totals?.planning)}</dd>
         </div>
       </dl>
       {children}
@@ -162,8 +177,19 @@ export function QuoteTermsCard({ form, update }: { form: QuoteForm; update: Patc
   );
 }
 
-/** „Obchodní podmínky“: which terms the quote offers and how the customer accepted them. */
-export function CommercialTermsCard({ form, update }: { form: QuoteForm; update: Patch }) {
+/**
+ * „Obchodní podmínky“: which terms the quote offers and how the customer
+ * accepted them. The version and the link print, so they close with the quote.
+ */
+export function CommercialTermsCard({
+  form,
+  update,
+  closed,
+}: {
+  form: QuoteForm;
+  update: Patch;
+  closed: boolean;
+}) {
   const t = useT();
   const commercial = form.commercial;
   const set = (patch: Partial<QuoteForm["commercial"]>) =>
@@ -189,6 +215,7 @@ export function CommercialTermsCard({ form, update }: { form: QuoteForm; update:
         <Field label={t("Verze podmínek", "Terms version")}>
           <input
             value={commercial.termsVersion}
+            disabled={closed}
             onChange={(event) => set({ termsVersion: event.target.value })}
           />
         </Field>
@@ -196,6 +223,7 @@ export function CommercialTermsCard({ form, update }: { form: QuoteForm; update:
           <input
             type="url"
             value={commercial.termsUrl}
+            disabled={closed}
             inputMode="url"
             onChange={(event) => set({ termsUrl: event.target.value })}
           />

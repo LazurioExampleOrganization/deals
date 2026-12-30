@@ -2,8 +2,79 @@
 
 ## Unreleased
 
-- Take the template release v0.8.1 (from v0.1.1) into Lazurio Example Organization. Its data is migrated in the same step, and the App uses the public design system the release names until the Organization's own one reaches 3.x.
+- Take the template release v0.9.0 (from v0.1.1) into Lazurio Example Organization. Its data is migrated in the same step, and the App uses the public design system the release names until the Organization's own one reaches 3.x.
 - Adopt Deals v0.1.1 into Lazurio Example Organization with its released design system and a separate repository for the English sample start.
+
+## 0.9.0 — 2026-12-30
+
+### For whoever runs it
+
+- **The data repository** takes two changed files,
+  `schemas/quotes.schema.json` and `scripts/validate.ts`, before the App of
+  this release writes to it: its validator refuses the two new fields of a
+  quote without the first, and some quantities the App saves (`10000.005`)
+  without the second. No migration and no other change.
+- The API and the tools for agents refuse some writes they accepted before:
+  `quote_frozen`, `payment_settled`, `value_follows_quote` and
+  `currency_in_use`, all 409. The texts say what to do instead.
+- **A sent or approved quote changes only as a new revision.** Whoever edited
+  one in place finds its fields closed; the internal note and the acceptance
+  of the terms stay open.
+
+### Fixed
+
+- **A quote already sent stays as it was sent.** A sent or approved quote
+  could be edited in place, a superseded or cancelled one rewritten through
+  the API and the tool `save_quote`, and any of them turned back into a draft
+  in the list of quotes; all of it is refused now. Its print followed later
+  changes of the supplier in Settings and of the contact; a quote that is no
+  longer a draft now holds a copy of both (`supplier`, `contact`). One sent
+  before this release gets its copy with its next save or change of status.
+- Saving a quote no longer moves it to another deal or changes its status:
+  the first left the old deal naming a quote it did not have, the second an
+  approved quote without its day and without the deal following it.
+- The new revision of a quote sets the deal's value even when its issue date is
+  earlier than that of the one before it, or the one before it was approved.
+- An amount whose mark does not part thousands is refused: `1,5` in English
+  was read as 15.00 and `12,34` as 1,234.00, in a quote and in an import.
+- The note of a month changed by somebody else during its editing is no longer
+  overwritten: the page says so and the save is refused.
+- The validator of the data repository no longer refuses a large quantity with
+  three decimals that the App had saved.
+- **An invoiced or paid payment is not lost.** Winning a deal again with new
+  payments, reopening it, or editing its plan could drop the payment or move
+  it under its invoice. Every write refuses that until the invoice is taken
+  back, and the editor locks such a payment and the split of its plan.
+- **A won deal has the value of its quote.** Closing it at another value is
+  refused; before, the two differed and the forecast followed the wrong one.
+- A cancelled or superseded quote no longer sets the value of a deal without
+  another quote, as the App said when it cancelled one.
+- A new deal, or another deal, is not given to a salesperson who left. They
+  keep the deals they have.
+- The currency cannot change while quotes are written in another one, and the
+  editor of a quote shows the quote's own currency.
+- A quote line whose price × quantity is more than an amount may be, or lines
+  whose sum is, no longer break the editor: it marks the line or the total and
+  does not save, and the API answers 422 `invalid_record` instead of 500.
+- The tool `create_quote` writes the quote with its quantities and discounts
+  at once; when they were refused, a quote with a quantity of one stayed.
+- An import no longer creates the company or the salesperson of a row it
+  refused, unless another row needs them. A CSV with a quote that never ends,
+  or with text after a closing one, is refused with its row; it swallowed the
+  rows after it.
+- A quote line changed to another price list item takes that item's
+  description, unless the person wrote their own.
+- Preview and print saves unsaved changes of the quote first, and the change
+  of the language asks before it drops unsaved settings.
+- A split of a few hellers among many payments no longer ends below zero.
+- `get_forecast` returns the overdue payments of every year (`overdue`), and
+  the skill `weekly-pipeline-review` reads them there; those of last year were
+  missing.
+- Texts: the notice on a draft's print no longer asks to mark the quote as
+  sent before it is, and the description of the App says what the forecast is.
+  `docs/adoption.md` and Getting started no longer promise an import of the
+  price list. The agent has no tool to write the settings, the salespeople and
+  the price list, so their steps ask it to prepare them for the person to enter.
 
 ## 0.8.1 — 2026-12-30
 
