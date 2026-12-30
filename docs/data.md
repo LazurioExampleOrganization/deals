@@ -89,7 +89,8 @@ sent —, `approved`, `superseded` by a later revision, `cancelled`), title,
 the day it was written (`issuedOn`) and how long it holds (`validUntil`), the
 currency, the billing entity offering it, the customer as a copy of the
 company when it was written (`customer`: `companyId`, name, IČO, DIČ,
-address), a contact, one VAT rate (`vatRate`, basis points) and whether the
+address), a contact, copies of that entity and contact as it was sent with
+(`supplier`, `contact`; below), one VAT rate (`vatRate`, basis points) and whether the
 customer accounts for the VAT (`reverseCharge`), its `sections` and `lines`,
 a reserve for changes outside the price (`changeReserve`), the texts of its
 terms, the record of the commercial terms (below), a note, and the days it
@@ -98,6 +99,22 @@ the price list item it came from (`pricebookItemId`, optional), a name and a
 description, a `quantity` (up to three decimals), a `unit`, a `unitPrice`
 without VAT and a `discount` in basis points. A line copies its item, so a
 later change of the price list never changes a quote already written.
+
+**A quote the customer has stays as it is.** Once a revision was sent or
+approved, it keeps all it prints and is never a draft again; only its note and
+the record of the accepted terms can still be written, and a change is the
+next revision. A superseded or cancelled revision takes no change at all. The
+App refuses anything else with `quote_frozen`, also over the API and the
+tools. A superseded revision keeps its status too; a cancelled one is reopened
+by its status. A save never changes the deal, the number, the status or the days of a
+quote: the status has an operation of its own.
+
+**A draft prints the supplier and the contact as they are now**; once it has
+another status, the quote holds their copies (`supplier`, `contact`) and
+prints those, whatever changes in the settings or the contact later. The App
+takes the copy itself when the status changes, and never from what a caller
+sends. A quote sent before 0.9.0 has no
+copy and prints today's details until its next save or change of status.
 
 **The record of the commercial terms** (`commercialTerms` of a quote) says
 which terms a quote offered and how the customer accepted them, never the
@@ -154,12 +171,18 @@ a contact).
   the rounded lines. **The VAT** is the subtotal × the quote's rate, rounded
   half up once; with reverse charge it is 0. The total is the subtotal and
   the VAT. The reserve for changes is added only to the planning figure,
-  never to the total.
+  never to the total. An amount is at most 1 000 000 000 000,00: a line whose
+  price × quantity, before its discount, or whose sum with the others is more
+  is refused (`invalid_record`), and the editor marks it before saving.
 - **A deal's value follows its primary quote** while that quote has a line:
   the quote `primaryQuoteId` names, else the deal's approved quote, else its
-  newest revision that is a draft, active or approved, else its newest quote.
-  The App saves the quote and the deal's new value in one write; a deal
-  whose value differs from its primary quote's subtotal is a warning.
+  newest revision that is a draft, active or approved. A deal whose quotes are
+  all cancelled or superseded has its own value again.
+  The App saves the quote and the deal's new value in one write and refuses to
+  win the deal at another value (`value_follows_quote`); a difference made
+  past the App is a warning.
+- **The currency** of the settings cannot change while a quote is written in
+  another one (`currency_in_use`): amounts would be renamed, not converted.
 - **A payment plan split by shares** gives every payment but the last its
   share of the value rounded half up; the last takes what is left, so the
   payments always sum to the value.
@@ -175,6 +198,10 @@ It is `planned`, with 1 to 12 payments whose amounts sum exactly to the
 deal's value, or `unassigned` with none, while nobody has planned it yet.
 Winning a deal plans it when the person says how it is invoiced, else leaves
 it unassigned; reopening a deal forgets it.
+
+An invoiced or paid payment is settled: no change of the plan, the deal or its
+stage may drop it or change its month, amount or dates (`payment_settled`).
+Taking its invoice back opens it again.
 
 A payment has an id within the plan (`p1`), the month it is invoiced, its
 amount without VAT, a label („Záloha“, „Doplatek“), a note and its state:

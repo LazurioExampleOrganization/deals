@@ -1,18 +1,19 @@
 import { cx } from "design-system";
 import { Button, Switch } from "design-system/react";
-import { useState } from "react";
-import { sumAmounts } from "../../../domain/money.ts";
+import { useId, useState } from "react";
+import { MAX_AMOUNT } from "../../../domain/money.ts";
 import type { PricebookItem } from "../../../domain/pricebook.ts";
 import type { QuoteSection, Settings } from "../../../domain/settings.ts";
 import { useFormat, useLocale, useT } from "../../i18n.tsx";
 import { ItemNameField, PricebookPickerDialog } from "./PricebookPick.tsx";
 import {
   customLine,
-  formatEditAmount,
   type LineForm,
   type LineProblems,
   lineFormAmount,
   lineFromItem,
+  linesFormAmount,
+  lineWithItem,
   type QuoteForm,
   sectionIdFor,
 } from "./quoteForm.ts";
@@ -73,15 +74,7 @@ export function QuoteLines({
     setLines(
       form.lines.map((entry) =>
         entry.id === line.id
-          ? {
-              ...entry,
-              sectionId: target.sectionId,
-              pricebookItemId: item.id,
-              name: item.name,
-              description: entry.description || item.description || "",
-              unit: item.unit,
-              unitPrice: formatEditAmount(item.unitPrice, locale),
-            }
+          ? { ...lineWithItem(entry, item, pricebook, locale), sectionId: target.sectionId }
           : entry,
       ),
       target.sections,
@@ -146,7 +139,7 @@ export function QuoteLines({
       </div>
       {form.sections.map((section) => {
         const lines = form.lines.filter((line) => line.sectionId === section.id);
-        const subtotal = sumAmounts(lines.map((line) => lineFormAmount(line, locale) ?? 0));
+        const subtotal = linesFormAmount(lines, locale);
         return (
           <section
             key={section.id}
@@ -162,7 +155,9 @@ export function QuoteLines({
                 onChange={(event) => renameSection(section.id, event.target.value)}
                 onBlur={() => restoreLabel(section)}
               />
-              <span className="num quote-section-total">{f.money(subtotal)}</span>
+              <span className="num quote-section-total">
+                {subtotal === null ? <span className="danger">–</span> : f.money(subtotal)}
+              </span>
               {!locked && lines.length === 0 && form.sections.length > 1 ? (
                 <Button
                   variant="quiet"
@@ -352,6 +347,8 @@ function QuoteLineRow({
   const unitOptions = units.includes(line.unit) || !line.unit ? units : [...units, line.unit];
   const invalid = (flag: true | undefined) => (flag ? "true" : undefined);
   const name = line.name || t("položka", "item");
+  const amountError = useId();
+  const describedBy = problems.amount ? amountError : undefined;
   return (
     <li className="quote-line">
       <div className="quote-line-name">
@@ -381,6 +378,14 @@ function QuoteLineRow({
             </span>
           ) : null}
         </div>
+        {problems.amount ? (
+          <p className="ds-field__error" id={amountError}>
+            {t(
+              `Cena × počet je víc než ${f.money(MAX_AMOUNT)}. Zmenšete počet nebo cenu.`,
+              `Price × quantity is more than ${f.money(MAX_AMOUNT)}. Lower the quantity or the price.`,
+            )}
+          </p>
+        ) : null}
       </div>
       <div className="quote-line-numbers">
         <label className="quote-line-qty">
@@ -393,7 +398,8 @@ function QuoteLineRow({
             inputMode="decimal"
             autoComplete="off"
             aria-label={t(`Počet: ${name}`, `Qty: ${name}`)}
-            aria-invalid={invalid(problems.quantity)}
+            aria-invalid={invalid(problems.quantity ?? problems.amount)}
+            aria-describedby={describedBy}
             title={
               problems.quantity
                 ? t(
@@ -438,7 +444,8 @@ function QuoteLineRow({
             inputMode="decimal"
             autoComplete="off"
             aria-label={t(`Cena MJ: ${name}`, `Unit price: ${name}`)}
-            aria-invalid={invalid(problems.unitPrice)}
+            aria-invalid={invalid(problems.unitPrice ?? problems.amount)}
+            aria-describedby={describedBy}
             title={
               problems.unitPrice
                 ? t("Částka, třeba 1290 nebo 47,50.", "An amount, e.g. 1290 or 47.50.")

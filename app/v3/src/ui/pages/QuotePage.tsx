@@ -1,7 +1,8 @@
 import { Alert, Button, Dialog } from "design-system/react";
 import { useState } from "react";
 import { canonicalJson } from "../../domain/canonical.ts";
-import { isLive, type Quote, type QuoteStatus, quoteTotals } from "../../domain/quote.ts";
+import { isFrozen, isIssued, isLive, type Quote, type QuoteStatus } from "../../domain/quote.ts";
+import type { Locale } from "../../i18n/locale.ts";
 import type { AppData } from "../App.tsx";
 import { api, type Stored } from "../api.ts";
 import { Field, PageHeader } from "../components/common.tsx";
@@ -14,7 +15,7 @@ import { QuoteLines } from "../components/quotes/QuoteLines.tsx";
 import {
   buildQuote,
   customerFromCompany,
-  previewOf,
+  previewTotals,
   problemsOf,
   type QuoteForm,
   quoteFormOf,
@@ -26,7 +27,32 @@ import { useLookups } from "../lookups.ts";
 import { href, navigate } from "../routes.ts";
 import { useCanWrite } from "../write.tsx";
 
-/** The editor of one revision of a quote. Superseded and cancelled revisions are read-only. */
+/** Saves the form over the quote it came from; null, and nothing sent, while the form has a problem. */
+export async function submitQuote(
+  base: Stored<Quote>,
+  form: QuoteForm,
+  locale: Locale,
+): Promise<Stored<Quote> | null> {
+  const record = buildQuote(base.value, form, locale);
+  return record ? api.saveQuote(record, base.revision) : null;
+}
+
+/** Opens the preview, which shows what is stored, only once the form is saved and loaded again. */
+export async function previewQuote(
+  save: () => Promise<Stored<Quote> | null>,
+  reload: () => Promise<void>,
+  open: () => void,
+): Promise<void> {
+  if (!(await save())) return;
+  await reload();
+  open();
+}
+
+/**
+ * The editor of one revision of a quote. A sent or approved one takes only the
+ * internal note and the acceptance of its terms; a superseded or cancelled one
+ * nothing.
+ */
 export function QuotePage({
   data,
   id,
@@ -71,10 +97,12 @@ export function QuotePage({
     .sort((left, right) => right.value.version - left.value.version);
   const latest = family[0]?.value;
   const isLatest = latest?.id === quote.id;
-  const frozen = quote.status === "superseded" || quote.status === "cancelled";
+  const frozen = isFrozen(quote.status);
   const locked = !canWrite || frozen;
+  const issued = isIssued(quote);
+  const closed = locked || issued;
   const problems = problemsOf(form, locale);
-  const totals = quoteTotals(previewOf(form, locale));
+  const totals = previewTotals(form, locale);
   const touched = edit.base
     ? canonicalJson(form) !== canonicalJson(formOf(edit.base.value))
     : false;
@@ -92,10 +120,8 @@ export function QuotePage({
     if (!base) return null;
     if (!touched) return current ?? base;
     setTried(true);
-    const record = buildQuote(base.value, form, locale);
-    if (!record) return null;
-    const saved = await api.saveQuote(record, base.revision);
-    edit.saved(saved, form);
+    const saved = await submitQuote(base, form, locale);
+    if (saved) edit.saved(saved, form);
     return saved;
   }
 
@@ -117,6 +143,11 @@ export function QuotePage({
       await saveIfTouched();
       await onChanged();
     });
+
+  const preview = () =>
+    run("preview", () =>
+      previewQuote(saveIfTouched, onChanged, () => navigate({ page: "quote-print", id: quote.id })),
+    );
 
   const changeStatus = (status: QuoteStatus) =>
     run(status, async () => {
@@ -207,13 +238,26 @@ export function QuotePage({
                 {t("Uložit do konceptu", "Save to the draft")}
               </Button>
             ) : null}
-            <Button
-              variant={touched ? "secondary" : "primary"}
-              icon="page"
-              href={href({ page: "quote-print", id: quote.id })}
-            >
-              {t("Náhled a tisk", "Preview and print")}
-            </Button>
+            {touched && !locked ? (
+              // The preview shows what is saved, so the changes are saved first.
+              <Button
+                variant="secondary"
+                icon="page"
+                busy={busy === "preview"}
+                disabled={busy !== null}
+                onClick={() => void preview()}
+              >
+                {t("Uložit a zobrazit náhled", "Save and preview")}
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                icon="page"
+                href={href({ page: "quote-print", id: quote.id })}
+              >
+                {t("Náhled a tisk", "Preview and print")}
+              </Button>
+            )}
             {statusActions}
           </>
         }
@@ -246,8 +290,18 @@ export function QuotePage({
           </p>
         </Alert>
       ) : null}
+      {issued && !frozen && canWrite ? (
+        <Alert tone="info" locale={locale}>
+          <p>
+            {t(
+              "Nabídku už zákazník má, proto zůstává, jak je. Změny zapište do nové revize. Interní poznámku a záznam o přijetí podmínek upravíte i tady.",
+              "The customer has this quote, so it stays as it is. Write changes into a new revision. The internal note and the acceptance of the terms can still be edited here.",
+            )}
+          </p>
+        </Alert>
+      ) : null}
       <EditNotices edit={edit} error={error} onClear={() => setError(null)} />
-      {tried && problems.any && !locked ? (
+      {tried && problems.any && !closed ? (
         <Alert tone="danger" live="assertive" locale={locale}>
           <p>
             {t(
@@ -260,180 +314,182 @@ export function QuotePage({
       <fieldset className="form-fieldset" disabled={locked}>
         <div className="quote-layout">
           <div className="quote-main">
-            <article className="ds-card quote-card">
-              <h2>{t("Projekt", "Project")}</h2>
-              <div className="form-grid">
-                <Field
-                  label={t("Název", "Title")}
-                  error={problems.title ? t("Vyplňte název.", "Fill in the title.") : undefined}
-                  wide
-                >
-                  <input
-                    value={form.title}
-                    onChange={(event) => update({ title: event.target.value })}
-                  />
-                </Field>
-                {entities.length > 1 ? (
-                  <Field label={t("Dodavatel", "Supplier")}>
+            <fieldset className="form-fieldset" disabled={closed}>
+              <article className="ds-card quote-card">
+                <h2>{t("Projekt", "Project")}</h2>
+                <div className="form-grid">
+                  <Field
+                    label={t("Název", "Title")}
+                    error={problems.title ? t("Vyplňte název.", "Fill in the title.") : undefined}
+                    wide
+                  >
+                    <input
+                      value={form.title}
+                      onChange={(event) => update({ title: event.target.value })}
+                    />
+                  </Field>
+                  {entities.length > 1 ? (
+                    <Field label={t("Dodavatel", "Supplier")}>
+                      <select
+                        value={form.billingEntityId}
+                        onChange={(event) => update({ billingEntityId: event.target.value })}
+                      >
+                        {!form.billingEntityId ? <option value="">–</option> : null}
+                        {entities.map((entity) => (
+                          <option key={entity.id} value={entity.id}>
+                            {entity.name}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                  ) : null}
+                  <Field
+                    label={t("Vystaveno", "Issued")}
+                    error={problems.issuedOn ? t("Zadejte datum.", "Enter a date.") : undefined}
+                  >
+                    <input
+                      type="date"
+                      value={form.issuedOn}
+                      onChange={(event) => update({ issuedOn: event.target.value })}
+                    />
+                  </Field>
+                  <Field
+                    label={t("Platnost do", "Valid until")}
+                    error={
+                      problems.validUntil
+                        ? t("Nejdříve v den vystavení.", "On the issue date or later.")
+                        : undefined
+                    }
+                  >
+                    <input
+                      type="date"
+                      value={form.validUntil}
+                      onChange={(event) => update({ validUntil: event.target.value })}
+                    />
+                  </Field>
+                  <Field label={t("Kontakt", "Contact")}>
                     <select
-                      value={form.billingEntityId}
-                      onChange={(event) => update({ billingEntityId: event.target.value })}
+                      value={form.contactId}
+                      onChange={(event) => update({ contactId: event.target.value })}
                     >
-                      {!form.billingEntityId ? <option value="">–</option> : null}
-                      {entities.map((entity) => (
-                        <option key={entity.id} value={entity.id}>
-                          {entity.name}
+                      <option value="">{t("Bez kontaktu", "No contact")}</option>
+                      {contacts.map((entry) => (
+                        <option key={entry.value.id} value={entry.value.id}>
+                          {entry.value.name}
                         </option>
                       ))}
                     </select>
                   </Field>
-                ) : null}
-                <Field
-                  label={t("Vystaveno", "Issued")}
-                  error={problems.issuedOn ? t("Zadejte datum.", "Enter a date.") : undefined}
-                >
-                  <input
-                    type="date"
-                    value={form.issuedOn}
-                    onChange={(event) => update({ issuedOn: event.target.value })}
-                  />
-                </Field>
-                <Field
-                  label={t("Platnost do", "Valid until")}
-                  error={
-                    problems.validUntil
-                      ? t("Nejdříve v den vystavení.", "On the issue date or later.")
-                      : undefined
-                  }
-                >
-                  <input
-                    type="date"
-                    value={form.validUntil}
-                    onChange={(event) => update({ validUntil: event.target.value })}
-                  />
-                </Field>
-                <Field label={t("Kontakt", "Contact")}>
-                  <select
-                    value={form.contactId}
-                    onChange={(event) => update({ contactId: event.target.value })}
+                </div>
+              </article>
+
+              <article className="ds-card quote-card">
+                <div className="quote-card-heading">
+                  <h2>{t("Odběratel", "Customer")}</h2>
+                  {!closed && company ? (
+                    <Button
+                      variant="quiet"
+                      size="sm"
+                      onClick={() => update({ customer: customerFromCompany(company) })}
+                    >
+                      {t("Načíst z firmy", "Load from the company")}
+                    </Button>
+                  ) : null}
+                </div>
+                <p className="muted small">
+                  {t(
+                    "Kopie údajů firmy v době nabídky; vytištěná nabídka zůstává, jaká byla.",
+                    "A copy of the company as the quote was written; a printed quote stays as it was.",
+                  )}
+                </p>
+                <div className="form-grid">
+                  <Field
+                    label={t("Název", "Name")}
+                    error={
+                      problems.customerName ? t("Vyplňte název.", "Fill in the name.") : undefined
+                    }
+                    wide
                   >
-                    <option value="">{t("Bez kontaktu", "No contact")}</option>
-                    {contacts.map((entry) => (
-                      <option key={entry.value.id} value={entry.value.id}>
-                        {entry.value.name}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              </div>
-            </article>
-
-            <article className="ds-card quote-card">
-              <div className="quote-card-heading">
-                <h2>{t("Odběratel", "Customer")}</h2>
-                {!locked && company ? (
-                  <Button
-                    variant="quiet"
-                    size="sm"
-                    onClick={() => update({ customer: customerFromCompany(company) })}
+                    <input
+                      value={form.customer.name}
+                      onChange={(event) =>
+                        update({ customer: { ...form.customer, name: event.target.value } })
+                      }
+                    />
+                  </Field>
+                  <Field
+                    label={t("IČO", "Company ID")}
+                    error={problems.ico ? t("Osm číslic.", "Eight digits.") : undefined}
                   >
-                    {t("Načíst z firmy", "Load from the company")}
-                  </Button>
-                ) : null}
-              </div>
-              <p className="muted small">
-                {t(
-                  "Kopie údajů firmy v době nabídky; vytištěná nabídka zůstává, jaká byla.",
-                  "A copy of the company as the quote was written; a printed quote stays as it was.",
-                )}
-              </p>
-              <div className="form-grid">
-                <Field
-                  label={t("Název", "Name")}
-                  error={
-                    problems.customerName ? t("Vyplňte název.", "Fill in the name.") : undefined
-                  }
-                  wide
-                >
-                  <input
-                    value={form.customer.name}
-                    onChange={(event) =>
-                      update({ customer: { ...form.customer, name: event.target.value } })
-                    }
-                  />
-                </Field>
-                <Field
-                  label={t("IČO", "Company ID")}
-                  error={problems.ico ? t("Osm číslic.", "Eight digits.") : undefined}
-                >
-                  <input
-                    value={form.customer.ico}
-                    inputMode="numeric"
-                    onChange={(event) =>
-                      update({ customer: { ...form.customer, ico: event.target.value } })
-                    }
-                  />
-                </Field>
-                <Field label={t("DIČ", "VAT ID")}>
-                  <input
-                    value={form.customer.dic}
-                    onChange={(event) =>
-                      update({ customer: { ...form.customer, dic: event.target.value } })
-                    }
-                  />
-                </Field>
-                <Field label={t("Ulice", "Street")} wide>
-                  <input
-                    value={form.customer.street}
-                    onChange={(event) =>
-                      update({ customer: { ...form.customer, street: event.target.value } })
-                    }
-                  />
-                </Field>
-                <Field label={t("Město", "City")}>
-                  <input
-                    value={form.customer.city}
-                    onChange={(event) =>
-                      update({ customer: { ...form.customer, city: event.target.value } })
-                    }
-                  />
-                </Field>
-                <Field label={t("PSČ", "Postal code")}>
-                  <input
-                    value={form.customer.postalCode}
-                    onChange={(event) =>
-                      update({ customer: { ...form.customer, postalCode: event.target.value } })
-                    }
-                  />
-                </Field>
-                <Field label={t("Země", "Country")}>
-                  <input
-                    value={form.customer.country}
-                    onChange={(event) =>
-                      update({ customer: { ...form.customer, country: event.target.value } })
-                    }
-                  />
-                </Field>
-              </div>
-            </article>
+                    <input
+                      value={form.customer.ico}
+                      inputMode="numeric"
+                      onChange={(event) =>
+                        update({ customer: { ...form.customer, ico: event.target.value } })
+                      }
+                    />
+                  </Field>
+                  <Field label={t("DIČ", "VAT ID")}>
+                    <input
+                      value={form.customer.dic}
+                      onChange={(event) =>
+                        update({ customer: { ...form.customer, dic: event.target.value } })
+                      }
+                    />
+                  </Field>
+                  <Field label={t("Ulice", "Street")} wide>
+                    <input
+                      value={form.customer.street}
+                      onChange={(event) =>
+                        update({ customer: { ...form.customer, street: event.target.value } })
+                      }
+                    />
+                  </Field>
+                  <Field label={t("Město", "City")}>
+                    <input
+                      value={form.customer.city}
+                      onChange={(event) =>
+                        update({ customer: { ...form.customer, city: event.target.value } })
+                      }
+                    />
+                  </Field>
+                  <Field label={t("PSČ", "Postal code")}>
+                    <input
+                      value={form.customer.postalCode}
+                      onChange={(event) =>
+                        update({ customer: { ...form.customer, postalCode: event.target.value } })
+                      }
+                    />
+                  </Field>
+                  <Field label={t("Země", "Country")}>
+                    <input
+                      value={form.customer.country}
+                      onChange={(event) =>
+                        update({ customer: { ...form.customer, country: event.target.value } })
+                      }
+                    />
+                  </Field>
+                </div>
+              </article>
 
-            <QuoteLines
-              form={form}
-              setForm={update}
-              settings={settings}
-              pricebook={data.pricebook.map((entry) => entry.value)}
-              problems={tried ? problems.lines : {}}
-              locked={locked}
-              discounts={discounts}
-              onDiscounts={(on) => {
-                setDiscounts(on);
-                if (!on && form.lines.some((line) => line.discount))
-                  update({ lines: form.lines.map((line) => ({ ...line, discount: "" })) });
-              }}
-            />
+              <QuoteLines
+                form={form}
+                setForm={update}
+                settings={settings}
+                pricebook={data.pricebook.map((entry) => entry.value)}
+                problems={tried ? problems.lines : {}}
+                locked={closed}
+                discounts={discounts}
+                onDiscounts={(on) => {
+                  setDiscounts(on);
+                  if (!on && form.lines.some((line) => line.discount))
+                    update({ lines: form.lines.map((line) => ({ ...line, discount: "" })) });
+                }}
+              />
 
-            <QuoteTermsCard form={form} update={update} />
-            <CommercialTermsCard form={form} update={update} />
+              <QuoteTermsCard form={form} update={update} />
+            </fieldset>
+            <CommercialTermsCard form={form} update={update} closed={closed} />
 
             <article className="ds-card quote-card">
               <h2>{t("Poznámka", "Note")}</h2>
@@ -455,7 +511,8 @@ export function QuotePage({
               update={update}
               totals={totals}
               problems={problems}
-              currency={settings.currency}
+              currency={quote.currency}
+              closed={closed}
             >
               {canWrite && !frozen ? (
                 <div className="quote-save">

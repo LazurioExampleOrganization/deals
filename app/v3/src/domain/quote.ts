@@ -13,9 +13,17 @@ import {
 import { address, companyId, ico } from "./company.ts";
 import { contactId } from "./contact.ts";
 import { dealId } from "./deal.ts";
-import { basisPoints, lineAmount, money, quantity, shareOf } from "./money.ts";
+import {
+  basisPoints,
+  exactLineAmount,
+  lineAmount,
+  MAX_AMOUNT,
+  money,
+  quantity,
+  shareOf,
+} from "./money.ts";
 import { pricebookItemId } from "./pricebook.ts";
-import { quoteSection, quoteTerms } from "./settings.ts";
+import { billingEntity, quoteSection, quoteTerms } from "./settings.ts";
 
 /**
  * A quote („Cenová nabídka“, `data/quotes/<id>.yaml`): one revision of the
@@ -24,8 +32,9 @@ import { quoteSection, quoteTerms } from "./settings.ts";
  * customer never changes when the next one is written.
  *
  * Amounts are haléře without VAT; the VAT rate is one per quote, in basis
- * points. The customer is a copy of the company as the quote was written, so
- * a printed quote stays what it was.
+ * points. The customer is a copy of the company as the quote was written; the
+ * supplier and the contact are copied once it stops being a draft, so a
+ * printed quote stays what it was.
  */
 export const QUOTE_NUMBER = /^Q-[0-9]{4}-[0-9]{4}$/;
 export const QUOTE_ID = /^Q-[0-9]{4}-[0-9]{4}-r[0-9]{1,3}$/;
@@ -54,6 +63,9 @@ export const quoteCustomer = z.strictObject({
   dic: optionalText,
   address: address.optional(),
 });
+
+/** The contact as a sent quote prints them. */
+export const quoteContact = z.strictObject({ name: text, email: optionalText });
 
 /** How a quote's terms stand for one area of the commercial terms. */
 export const TERMS_CHOICES = [
@@ -109,8 +121,14 @@ export const quote = z.strictObject({
   validUntil: isoDate.optional(),
   currency: currencyCode,
   billingEntityId: slug.optional().describe("The entity offering it, from the settings."),
+  supplier: billingEntity
+    .optional()
+    .describe("A copy of the entity offering it, taken when the quote stopped being a draft."),
   customer: quoteCustomer,
   contactId: contactId.optional(),
+  contact: quoteContact
+    .optional()
+    .describe("A copy of the contact, taken when the quote stopped being a draft."),
   vatRate: basisPoints,
   reverseCharge: z.boolean().optional(),
   sections: z.array(quoteSection).min(1),
@@ -226,15 +244,97 @@ export function quoteTotals(
   };
 }
 
+/** Which amounts of a quote are beyond `MAX_AMOUNT`, the most an amount may be. */
+export interface ExcessiveAmounts {
+  /** The positions of the lines whose price × quantity, before the discount, is too large. */
+  lines: number[];
+  /** Whether the sum of the lines without VAT is too large. */
+  subtotal: boolean;
+}
+
+/**
+ * The amounts of a quote that are too large to count and store, or null when
+ * all of them fit. Price and quantity each fit their own limit and their
+ * product still may not, so this comes before `quoteTotals`, which throws.
+ */
+export function excessiveAmounts(
+  lines: readonly Pick<QuoteLine, "unitPrice" | "quantity" | "discount">[],
+): ExcessiveAmounts | null {
+  const limit = BigInt(MAX_AMOUNT);
+  const found: number[] = [];
+  let subtotal = 0n;
+  for (const [index, line] of lines.entries()) {
+    if (exactLineAmount(line.unitPrice, line.quantity) > limit) found.push(index);
+    subtotal += exactLineAmount(line.unitPrice, line.quantity, line.discount ?? 0);
+  }
+  return found.length > 0 || subtotal > limit ? { lines: found, subtotal: subtotal > limit } : null;
+}
+
 /** The statuses whose quote still offers something: not superseded, not cancelled. */
 export function isLive(status: QuoteStatus): boolean {
   return status === "draft" || status === "active" || status === "approved";
 }
 
 /**
+ * Whether the content of a quote is closed: a superseded revision stays as it
+ * was sent for good, a cancelled one is read-only until its status opens it.
+ */
+export function isFrozen(status: QuoteStatus): boolean {
+  return !isLive(status);
+}
+
+/**
+ * Whether a customer has the quote: it was sent or approved, whatever its
+ * status is now. Such a revision keeps what it prints; a change is the next
+ * revision, and it is never a draft again.
+ */
+export function isIssued(value: Pick<Quote, "status" | "sentOn" | "approvedOn">): boolean {
+  return (
+    value.status === "active" ||
+    value.status === "approved" ||
+    value.status === "superseded" ||
+    value.sentOn !== undefined ||
+    value.approvedOn !== undefined
+  );
+}
+
+/** Whether a quote may get a status: a superseded one gets none, an issued one is no draft again. */
+export function canChangeStatus(
+  value: Pick<Quote, "status" | "sentOn" | "approvedOn">,
+  to: QuoteStatus,
+): boolean {
+  if (value.status === "superseded") return false;
+  return to !== "draft" || !isIssued(value);
+}
+
+/**
+ * What a customer reads on a quote: all of it but the internal note and the
+ * record of how they accepted the terms, which is written after it was sent.
+ */
+export function offeredContent(value: Quote): unknown {
+  const {
+    note: _note,
+    commercialTerms,
+    supplier: _supplier,
+    contact: _contact,
+    revision: _revision,
+    updatedAt: _at,
+    updatedBy: _by,
+    ...offered
+  } = value;
+  return {
+    ...offered,
+    termsVersion: commercialTerms?.termsVersion,
+    termsUrl: commercialTerms?.termsUrl,
+  };
+}
+
+/**
  * The quote a deal's value follows: the one the deal names, else its
- * approved one, else its highest revision of a live quote, else its latest
- * quote of any status; `undefined` without a quote.
+ * approved one, else its newest live one; `undefined` when no quote offers
+ * anything any more, so the deal has its own value. Of one quote number only
+ * the highest live revision counts, whatever dates its revisions have and
+ * even when an earlier one was approved.
  */
 export function primaryQuote(
   deal: { id: string; primaryQuoteId?: string | undefined },
@@ -246,15 +346,8 @@ export function primaryQuote(
     ? own.find((entry) => entry.id === deal.primaryQuoteId)
     : undefined;
   if (named) return named;
-  const newest = (left: Quote, right: Quote) =>
-    right.issuedOn.localeCompare(left.issuedOn) ||
-    right.number.localeCompare(left.number) ||
-    right.version - left.version;
-  const approved = own.filter((entry) => entry.status === "approved").sort(newest);
-  if (approved[0]) return approved[0];
-  const live = own.filter((entry) => isLive(entry.status)).sort(newest);
-  if (live[0]) return live[0];
-  return [...own].sort(newest)[0];
+  const latest = latestRevisions(own.filter((entry) => isLive(entry.status)));
+  return latest.find((entry) => entry.status === "approved") ?? latest[0];
 }
 
 /**

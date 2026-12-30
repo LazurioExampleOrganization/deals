@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { lineAmount } from "../src/domain/money.ts";
+import { lineAmount, MAX_AMOUNT } from "../src/domain/money.ts";
 import {
+  excessiveAmounts,
+  isFrozen,
   latestRevisions,
   nextLineId,
   nextQuoteNumber,
@@ -21,6 +23,37 @@ function quoteOf(lines: QuoteLine[], extra: Partial<Quote> = {}): Quote {
 
 const line = (id: string, unitPrice: number, quantity: number, extra: Partial<QuoteLine> = {}) =>
   ({ id, sectionId: "items", name: id, unit: "ks", unitPrice, quantity, ...extra }) as QuoteLine;
+
+describe("amounts too large to count", () => {
+  test("a line whose price × quantity is beyond the limit is named, never thrown", () => {
+    // Each fits its own limit, the product is a thousand times the largest amount.
+    const lines = [line("a", 100, 1), line("b", 100_000_000_000, 1_000_000)];
+    expect(excessiveAmounts(lines)).toEqual({ lines: [1], subtotal: true });
+    // The whole price counts, a discount does not hide it.
+    expect(excessiveAmounts([line("a", MAX_AMOUNT, 2, { discount: 10_000 })])).toEqual({
+      lines: [0],
+      subtotal: false,
+    });
+  });
+
+  test("lines that fit may still sum beyond the limit; the limit itself fits", () => {
+    expect(excessiveAmounts([line("a", MAX_AMOUNT, 1)])).toBeNull();
+    expect(excessiveAmounts([line("a", MAX_AMOUNT, 1), line("b", 1, 1)])).toEqual({
+      lines: [],
+      subtotal: true,
+    });
+    expect(excessiveAmounts([])).toBeNull();
+    // At the limit the VAT and the reserve still count.
+    expect(
+      quoteTotals(quoteOf([line("a", MAX_AMOUNT, 1)], { vatRate: 10_000, reverseCharge: false })),
+    ).toMatchObject({ subtotal: MAX_AMOUNT, total: 2 * MAX_AMOUNT });
+  });
+});
+
+test("only a superseded or cancelled quote is closed to editing", () => {
+  expect((["draft", "active", "approved"] as const).some(isFrozen)).toBe(false);
+  expect((["superseded", "cancelled"] as const).every(isFrozen)).toBe(true);
+});
 
 describe("the totals of a quote", () => {
   test("each line is price × quantity less its discount, rounded half up once", () => {
@@ -137,17 +170,56 @@ describe("the quote a deal follows", () => {
     expect(primaryQuote(deal("D-2026-0002", "Q-2026-0002-r1"), sample.quotes)?.id).toBe(
       "Q-2026-0001-r2",
     );
-    // An older approved quote wins over a newer draft.
-    const approved = sample.quotes.map((entry) =>
-      entry.id === "Q-2026-0001-r1" ? { ...entry, status: "approved" as const } : entry,
+    // An older approved quote wins over a newer draft of another number.
+    const draft = {
+      ...newQuote("Q-2026-0009-r1"),
+      dealId: "D-2026-0002",
+      issuedOn: "2026-12-30",
+    };
+    const approved = [...sample.quotes, draft].map((entry) =>
+      entry.id === "Q-2026-0001-r2" ? { ...entry, status: "approved" as const } : entry,
     );
-    expect(primaryQuote(deal("D-2026-0002"), approved)?.id).toBe("Q-2026-0001-r1");
-    // Nothing live: the newest of any status.
+    expect(primaryQuote(deal("D-2026-0002"), [...sample.quotes, draft])?.id).toBe(draft.id);
+    expect(primaryQuote(deal("D-2026-0002"), approved)?.id).toBe("Q-2026-0001-r2");
+    // Nothing live: no quote sets the value any more.
     const cancelled = sample.quotes.map((entry) =>
       entry.dealId === "D-2026-0002" ? { ...entry, status: "cancelled" as const } : entry,
     );
-    expect(primaryQuote(deal("D-2026-0002"), cancelled)?.id).toBe("Q-2026-0001-r2");
+    expect(primaryQuote(deal("D-2026-0002"), cancelled)).toBeUndefined();
+    expect(valueFromQuotes(deal("D-2026-0002"), cancelled)).toBeUndefined();
     expect(primaryQuote(deal("D-2026-0001"), sample.quotes)).toBeUndefined();
+  });
+
+  test("of one quote the latest live revision counts, whatever its dates are", () => {
+    const first = { ...newQuote("Q-2026-0009-r1"), issuedOn: "2026-12-01" };
+    const second = {
+      ...newQuote("Q-2026-0009-r2"),
+      number: first.number,
+      version: 2,
+      issuedOn: "2026-01-01",
+    };
+    const of = deal(first.dealId);
+    expect(primaryQuote(of, [first, second])?.id).toBe(second.id);
+    const approved = [first, second].map((entry) => ({ ...entry, status: "approved" as const }));
+    expect(primaryQuote(of, approved)?.id).toBe(second.id);
+    // Also over an approved earlier revision, while the later one is a draft or sent.
+    for (const status of ["draft", "active"] as const) {
+      const mixed = [
+        { ...first, status: "approved" as const },
+        { ...second, status, lines: second.lines.map((line) => ({ ...line, quantity: 7 })) },
+      ];
+      expect(primaryQuote(of, mixed)?.id).toBe(second.id);
+      expect(valueFromQuotes(of, mixed)).toBe(quoteTotals(mixed[1] as Quote).subtotal);
+    }
+    // A cancelled revision leaves the one before it.
+    expect(primaryQuote(of, [first, { ...second, status: "cancelled" }])?.id).toBe(first.id);
+    // Between two quotes the later one counts.
+    const other = {
+      ...newQuote("Q-2026-0010-r1"),
+      number: "Q-2026-0010",
+      issuedOn: "2026-06-01",
+    };
+    expect(primaryQuote(of, [first, second, other])?.id).toBe(other.id);
   });
 
   test("the deal's value is the primary quote's subtotal once it has a line", () => {

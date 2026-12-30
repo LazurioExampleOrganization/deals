@@ -3,7 +3,8 @@ import { Badge, Button, Icon } from "design-system/react";
 import { useState } from "react";
 import type { ForecastMonth, ForecastRow } from "../../../domain/forecast.ts";
 import type { ForecastNote } from "../../../domain/forecast-entry.ts";
-import type { Stored } from "../../api.ts";
+import { api, type Stored } from "../../api.ts";
+import { ChangedNotice, type Drift } from "../../edit.tsx";
 import { type Format, useLocale, useT } from "../../i18n.tsx";
 import { PaymentStateBadge } from "../../labels.tsx";
 import type { Lookups } from "../../lookups.ts";
@@ -20,7 +21,7 @@ export interface RowActions {
   editEntry: (row: ForecastRow) => void;
   removeEntry: (row: ForecastRow) => void;
   addRow: (month: string) => void;
-  saveNote: (month: string, text: string, revision: string | null) => Promise<void>;
+  saveNote: (month: string, edit: NoteEdit) => Promise<void>;
 }
 
 export const NOTE_LIMIT = 4000;
@@ -333,7 +334,34 @@ export function MonthPanel({
   );
 }
 
-/** The note of a month: shown, edited in place, removed when emptied. */
+/** A note being edited: the text typed and the stored note the editing began on. */
+export interface NoteEdit {
+  base: Stored<ForecastNote> | undefined;
+  text: string;
+}
+
+/** Saves an edited note from the revision its editing began on. */
+export function submitNote(month: string, edit: NoteEdit) {
+  return api.saveForecastNote(month, edit.text.trim(), edit.base?.revision ?? null);
+}
+
+/**
+ * How the note stored now differs from the one the editing began on, or from
+ * none: a month without a note gets one as soon as somebody writes it.
+ */
+export function noteDrift(
+  base: Stored<ForecastNote> | undefined,
+  current: Stored<ForecastNote> | undefined,
+): Drift {
+  if (base?.revision === current?.revision) return "none";
+  return current ? "changed" : "gone";
+}
+
+/**
+ * The note of a month: shown, edited in place, removed when emptied. The save
+ * sends the revision the editing began on, never that of a later reload, so it
+ * does not overwrite what somebody else wrote meanwhile.
+ */
 function MonthNote({
   month,
   note,
@@ -343,12 +371,20 @@ function MonthNote({
   month: string;
   note: Stored<ForecastNote> | undefined;
   canWrite: boolean;
-  onSave: (month: string, text: string, revision: string | null) => Promise<void>;
+  onSave: (month: string, edit: NoteEdit) => Promise<void>;
 }) {
   const t = useT();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(note?.value.text ?? "");
+  const [base, setBase] = useState(note);
+  const [kept, setKept] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const begin = () => {
+    setText(note?.value.text ?? "");
+    setBase(note);
+    setKept(null);
+    setEditing(true);
+  };
   if (!editing) {
     if (!note && !canWrite) return null;
     return (
@@ -360,15 +396,7 @@ function MonthNote({
           </p>
         ) : null}
         {canWrite ? (
-          <Button
-            variant="quiet"
-            size="sm"
-            icon={note ? "edit-pencil" : "plus"}
-            onClick={() => {
-              setText(note?.value.text ?? "");
-              setEditing(true);
-            }}
-          >
+          <Button variant="quiet" size="sm" icon={note ? "edit-pencil" : "plus"} onClick={begin}>
             {note
               ? t("Upravit poznámku", "Edit the note")
               : t("Poznámka k měsíci", "A note on the month")}
@@ -378,8 +406,18 @@ function MonthNote({
     );
   }
   const id = `forecast-note-${month}`;
+  const drift = noteDrift(base, note);
+  const now = note?.revision ?? "gone";
   return (
     <div className="forecast-note forecast-note--editing">
+      {!busy && drift !== "none" && kept !== now ? (
+        <ChangedNotice
+          drift={drift}
+          refused={false}
+          onLoadCurrent={drift === "gone" ? () => setEditing(false) : begin}
+          onKeepEditing={() => setKept(now)}
+        />
+      ) : null}
       <label className="ds-field__label" htmlFor={id}>
         {t("Poznámka k měsíci", "A note on the month")}
       </label>
@@ -394,7 +432,7 @@ function MonthNote({
       <div className="forecast-note-actions">
         <span className="small muted">
           {text.length} / {NOTE_LIMIT}
-          {text.trim() === "" && note
+          {text.trim() === "" && base
             ? ` · ${t("Prázdná poznámka se odebere.", "An empty note is removed.")}`
             : ""}
         </span>
@@ -405,11 +443,11 @@ function MonthNote({
           variant="primary"
           size="sm"
           busy={busy}
-          disabled={busy || (text.trim() === "" && !note)}
+          disabled={busy || (text.trim() === "" && !base)}
           onClick={async () => {
             setBusy(true);
             try {
-              await onSave(month, text.trim(), note?.revision ?? null);
+              await onSave(month, { base, text });
               setEditing(false);
             } catch {
               // The page shows the refusal; the text stays here to try again.

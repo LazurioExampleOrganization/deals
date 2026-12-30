@@ -486,14 +486,16 @@ describe("writing tools", () => {
       { ...base, stage_id: "won", value: 0, closed_at: "2026-11-25" },
       user,
     );
-    expect(zero.structured.reason).toBe("invalid_record");
+    // The deal's value follows its quote, 394 000 Kč; another one is refused by name.
+    expect(zero.structured.reason).toBe("value_follows_quote");
+    expect(zero.structured.message).toContain("394");
     const won = await ok(tools, "move_deal_stage", {
       ...base,
       stage_id: "won",
-      value: 34_000_000,
+      value: 39_400_000,
       closed_at: "2026-11-25",
     });
-    expect(won.record).toMatchObject({ stageId: "won", value: 34_000_000, closedAt: "2026-11-25" });
+    expect(won.record).toMatchObject({ stageId: "won", value: 39_400_000, closedAt: "2026-11-25" });
     const reopened = await ok(tools, "move_deal_stage", {
       id: "D-2026-0002",
       base_revision: won.revision,
@@ -689,6 +691,97 @@ describe("quotes, payment plans and the forecast", () => {
     expect((await store.getDeal("D-2026-0001"))?.value.primaryQuoteId).toBe("Q-2026-0007-r2");
     // Everything is a draft, nothing published.
     expect((await store.draft()).status?.state).toBe("draft");
+  });
+
+  test("save_quote refuses a superseded and a cancelled quote", async () => {
+    const { tools, store } = setup(true);
+    await ok(tools, "revise_quote", { id: "Q-2026-0002-r1" });
+    const second = await store.get("quotes", "Q-2026-0002-r2");
+    await ok(tools, "set_quote_status", {
+      id: "Q-2026-0002-r2",
+      base_revision: second?.revision,
+      status: "cancelled",
+    });
+    for (const id of ["Q-2026-0002-r1", "Q-2026-0002-r2"]) {
+      const stored = await store.get("quotes", id);
+      const refused = await mcpTool(
+        tools,
+        "save_quote",
+        { base_revision: stored?.revision, record: { ...stored?.value, title: "Přepsáno" } },
+        user,
+      );
+      expect(refused.structured.reason).toBe("quote_frozen");
+      expect(await store.get("quotes", id)).toEqual(stored);
+    }
+  });
+
+  test("create_quote refuses an amount too large to count before it creates anything", async () => {
+    const { tools, store } = setup(true);
+    const refused = await mcpTool(
+      tools,
+      "create_quote",
+      {
+        deal_id: "D-2026-0001",
+        items: [{ pricebook_item_id: "I-0001", quantity: 1_000_000_000 }],
+      },
+      user,
+    );
+    expect(refused.structured.reason).toBe("invalid_record");
+    // The quote and its lines are one write: refused, it leaves nothing behind.
+    expect(await store.get("quotes", "Q-2026-0007-r1")).toBeNull();
+    expect((await store.draft()).status?.state).not.toBe("draft");
+  });
+
+  test("moving a won deal again keeps its settled payments", async () => {
+    const { tools, store } = setup(true);
+    // D-2026-0011: the deposit p1 is invoiced, p2 and p3 are planned.
+    const opened = await ok(tools, "get_deal", { id: "D-2026-0011" });
+    const again = {
+      id: "D-2026-0011",
+      base_revision: opened.revision,
+      stage_id: "won",
+      value: 50_760_000,
+      closed_at: "2026-10-20",
+    };
+    const lost = await mcpTool(
+      tools,
+      "move_deal_stage",
+      { ...again, payments: [{ month: "2027-01", amount: 50_760_000 }] },
+      user,
+    );
+    expect(lost.structured.reason).toBe("invalid_input");
+    expect(lost.structured.message).toContain("p1");
+    const reopened = await mcpTool(
+      tools,
+      "move_deal_stage",
+      { id: again.id, base_revision: opened.revision, stage_id: "negotiation" },
+      user,
+    );
+    expect(reopened.structured.reason).toBe("payment_settled");
+    // Stated with its id, month and amount it stays, with its invoice.
+    const kept = await ok(tools, "move_deal_stage", {
+      ...again,
+      payments: [
+        { id: "p1", month: "2026-10", amount: 15_228_000 },
+        { month: "2027-01", amount: 35_532_000 },
+      ],
+    });
+    expect(kept.record).toMatchObject({
+      paymentPlan: {
+        payments: [{ id: "p1", invoicedOn: "2026-10-21", dueOn: "2026-11-04" }, {}],
+      },
+    });
+    expect((await store.getDeal("D-2026-0011"))?.value.paymentPlan?.payments).toHaveLength(2);
+  });
+
+  test("get_forecast lists the overdue payments of every year", async () => {
+    const { tools } = setup(true);
+    const later = await ok(tools, "get_forecast", { year: 2027 });
+    expect((later.rows as { state: string }[]).some((row) => row.state === "overdue")).toBe(false);
+    expect(later.overdue).toMatchObject([
+      { entryId: "F-2026-0003", dueOn: "2026-10-19" },
+      { dealId: "D-2026-0011", dueOn: "2026-11-04" },
+    ]);
   });
 
   test("winning plans the payments, or leaves the deal unassigned until plan_payments", async () => {
