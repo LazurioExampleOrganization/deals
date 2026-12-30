@@ -2,17 +2,33 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { deriveDraftPanel } from "@lazurio/repository-db";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import manifest from "../package.json";
 import { createMemoryStore } from "../src/data/memory-store.ts";
 import type { DealsStore } from "../src/data/store.ts";
 import type { DataSet } from "../src/domain/collections.ts";
 import type { Company } from "../src/domain/company.ts";
 import type { Contact } from "../src/domain/contact.ts";
 import type { Deal } from "../src/domain/deal.ts";
+import { offeredContent, type Quote } from "../src/domain/quote.ts";
 import type { Locale } from "../src/i18n/locale.ts";
 import { createApi } from "../src/server/api.ts";
+import { IMPORT_KINDS } from "../src/service/import.ts";
 import { type AppData, detailKey, loadAppData } from "../src/ui/App.tsx";
 import { ApiError, api, type Stored } from "../src/ui/api.ts";
 import { englishModel } from "../src/ui/components/DraftCard.tsx";
+import { noteDrift, submitNote } from "../src/ui/components/forecast/MonthPanel.tsx";
+import { PaymentPlanEditor } from "../src/ui/components/PaymentPlanEditor.tsx";
+import { QuoteSummary } from "../src/ui/components/quotes/QuoteCards.tsx";
+import { QuoteLines } from "../src/ui/components/quotes/QuoteLines.tsx";
+import {
+  buildQuote,
+  type LineForm,
+  lineWithItem,
+  previewTotals,
+  problemsOf,
+  type QuoteForm,
+  quoteFormOf,
+} from "../src/ui/components/quotes/quoteForm.ts";
 import {
   afterSave,
   ChangedNotice,
@@ -23,6 +39,7 @@ import {
   openForm,
   type RecordForm,
 } from "../src/ui/edit.tsx";
+import { startSteps } from "../src/ui/getting-started.ts";
 import { formatIn, LocaleContext } from "../src/ui/i18n.tsx";
 import { CompanyListPage } from "../src/ui/pages/CompanyListPage.tsx";
 import { CompanyPage, companyFormOf, submitCompany } from "../src/ui/pages/CompanyPage.tsx";
@@ -30,17 +47,27 @@ import { ContactListPage } from "../src/ui/pages/ContactListPage.tsx";
 import { ContactPage, contactFormOf, submitContact } from "../src/ui/pages/ContactPage.tsx";
 import { DealListPage } from "../src/ui/pages/DealListPage.tsx";
 import { DealPage, dealFormOf, submitDeal } from "../src/ui/pages/DealPage.tsx";
+import { ForecastPage } from "../src/ui/pages/ForecastPage.tsx";
+import { ImportPage, readTable } from "../src/ui/pages/ImportPage.tsx";
 import { OverviewPage } from "../src/ui/pages/OverviewPage.tsx";
+import { PricebookPage } from "../src/ui/pages/PricebookPage.tsx";
+import { QuoteListPage } from "../src/ui/pages/QuoteListPage.tsx";
+import { previewQuote, QuotePage, submitQuote } from "../src/ui/pages/QuotePage.tsx";
+import { QuotePrintPage } from "../src/ui/pages/QuotePrintPage.tsx";
+import { SalespeopleListPage } from "../src/ui/pages/SalespeopleListPage.tsx";
+import { SalespersonPage } from "../src/ui/pages/SalespersonPage.tsx";
 import {
+  changeLanguage,
   freshId,
   SettingsPage,
   settingsFormOf,
   submitSettings,
 } from "../src/ui/pages/SettingsPage.tsx";
+import { StatsPage } from "../src/ui/pages/StatsPage.tsx";
 import { href, parseRoute, type Route } from "../src/ui/routes.ts";
 import { withOffset } from "../src/ui/time.ts";
 import { followWriteStatus, statusRetryDelay, WriteContext } from "../src/ui/write.tsx";
-import { sampleData, TODAY } from "./support/seed.ts";
+import { emptyData, sampleData, TODAY } from "./support/seed.ts";
 
 const stored = <T,>(value: T) => ({ value, revision: "r" });
 
@@ -50,10 +77,15 @@ const nb = (value: string) => value.replaceAll(" ", "\u00a0");
 function appDataOf(data: DataSet & { settings: NonNullable<DataSet["settings"]> }): AppData {
   return {
     settings: stored(data.settings),
+    salespeople: (data.salespeople ?? []).map(stored),
     companies: data.companies.map(stored),
     contacts: data.contacts.map(stored),
     deals: data.deals.map(stored),
     activities: data.activities.map(stored),
+    pricebook: (data.pricebook ?? []).map(stored),
+    quotes: (data.quotes ?? []).map(stored),
+    forecastEntries: (data.forecastEntries ?? []).map(stored),
+    forecastNotes: (data.forecastNotes ?? []).map(stored),
   };
 }
 
@@ -75,18 +107,40 @@ function pages(locale: Locale, data: AppData = appData(locale)): Record<string, 
   return {
     overview: render(locale, <OverviewPage data={data} onChanged={changed} today={TODAY} />),
     deals: render(locale, <DealListPage data={data} tab="all" />),
+    open: render(locale, <DealListPage data={data} tab="open" />),
     lost: render(locale, <DealListPage data={data} tab="lost" />),
     deal: render(
       locale,
-      <DealPage data={data} id="D-2026-0004" company={null} onChanged={changed} today={TODAY} />,
+      <DealPage
+        data={data}
+        id="D-2026-0004"
+        company={null}
+        stage={null}
+        onChanged={changed}
+        today={TODAY}
+      />,
     ),
     wonDeal: render(
       locale,
-      <DealPage data={data} id="D-2026-0010" company={null} onChanged={changed} today={TODAY} />,
+      <DealPage
+        data={data}
+        id="D-2026-0011"
+        company={null}
+        stage={null}
+        onChanged={changed}
+        today={TODAY}
+      />,
     ),
     newDeal: render(
       locale,
-      <DealPage data={data} id={null} company="C-0001" onChanged={changed} today={TODAY} />,
+      <DealPage
+        data={data}
+        id={null}
+        company="C-0001"
+        stage={null}
+        onChanged={changed}
+        today={TODAY}
+      />,
     ),
     companies: render(locale, <CompanyListPage data={data} />),
     company: render(locale, <CompanyPage data={data} id="C-0002" onChanged={changed} />),
@@ -97,6 +151,15 @@ function pages(locale: Locale, data: AppData = appData(locale)): Record<string, 
       <ContactPage data={data} id="P-0004" company={null} onChanged={changed} />,
     ),
     settings: render(locale, <SettingsPage data={data} onChanged={changed} />),
+    quotes: render(locale, <QuoteListPage data={data} onChanged={changed} today={TODAY} />),
+    quote: render(locale, <QuotePage data={data} id="Q-2026-0001-r2" onChanged={changed} />),
+    quotePrint: render(locale, <QuotePrintPage data={data} id="Q-2026-0001-r2" />),
+    pricebook: render(locale, <PricebookPage data={data} onChanged={changed} />),
+    salespeople: render(locale, <SalespeopleListPage data={data} />),
+    salesperson: render(locale, <SalespersonPage data={data} id="S-0001" onChanged={changed} />),
+    forecast: render(locale, <ForecastPage data={data} onChanged={changed} today={TODAY} />),
+    stats: render(locale, <StatsPage data={data} today={TODAY} />),
+    import: render(locale, <ImportPage data={data} onChanged={changed} />),
   };
 }
 
@@ -107,8 +170,18 @@ describe("routes", () => {
       { page: "deals", tab: "all" },
       { page: "deals", tab: "won" },
       { page: "deals", tab: "lost" },
-      { page: "new-deal", company: null },
-      { page: "new-deal", company: "C-0001" },
+      { page: "new-deal", company: null, stage: null },
+      { page: "new-deal", company: "C-0001", stage: "proposal" },
+      { page: "quotes" },
+      { page: "quote", id: "Q-2026-0001-r2" },
+      { page: "quote-print", id: "Q-2026-0001-r2" },
+      { page: "pricebook" },
+      { page: "salespeople" },
+      { page: "new-salesperson" },
+      { page: "salesperson", id: "S-0001" },
+      { page: "forecast" },
+      { page: "stats" },
+      { page: "import" },
       { page: "deal", id: "D-2026-0002" },
       { page: "companies" },
       { page: "new-company" },
@@ -125,7 +198,15 @@ describe("routes", () => {
   });
 
   test("the review's links open the record's page", () => {
-    for (const link of ["#/deals/D-2026-0001", "#/companies/C-0001", "#/contacts/P-0001"]) {
+    for (const link of [
+      "#/deals/D-2026-0001",
+      "#/companies/C-0001",
+      "#/contacts/P-0001",
+      "#/quotes/Q-2026-0001-r1",
+      "#/salespeople/S-0001",
+      "#/pricebook",
+      "#/forecast",
+    ]) {
       expect(parseRoute(link).page).not.toBe("not-found");
     }
   });
@@ -134,41 +215,49 @@ describe("routes", () => {
 describe("pages in Czech", () => {
   const html = pages("cs");
 
-  test("the overview: the pipeline, the forecast and the period", () => {
-    expect(html.overview).toContain("Přehled obchodu");
+  test("the overview: the forecast band, the pipeline and what to handle", () => {
+    expect(html.overview).toContain("Přehled");
+    expect(html.overview).toContain("ds-band");
     for (const stage of ["Nový kontakt", "Ověřená potřeba", "Nabídka", "Jednání"]) {
       expect(html.overview).toContain(stage);
     }
     expect(html.overview).not.toContain("<h3>Vyhráno</h3>");
     // Lead: D-2026-0001 and D-2026-0007, 210 000 Kč.
-    expect(html.overview).toContain("2 případy");
+    expect(html.overview).toContain('<span class="pipeline-count">2</span>');
     expect(html.overview).toContain(nb("210 000,00 Kč"));
-    // The forecast of the sample, counted by hand (tests/forecast.test.ts).
-    expect(html.overview).toContain(nb("287 175,12 Kč"));
-    expect(html.overview).toContain(nb("802 625,19 Kč"));
-    expect(html.overview).toContain("Bez data");
+    expect(html.overview).toContain("9 otevřených případů");
+    // This month's forecast: the paid service fee of November.
+    expect(html.overview).toContain(nb("24 000,00 Kč"));
+    // Invoiced and unpaid: the deposit of D-2026-0011 and the consulting row.
+    expect(html.overview).toContain("Na cestě");
+    expect(html.overview).toContain(nb("170 780,00 Kč"));
     // D-2026-0008 was expected on 30. 10. 2026.
-    expect(html.overview).toContain("po termínu");
-    // The last 90 days: 28. 8. – 25. 11. 2026, three won and two lost.
-    expect(html.overview).toContain('value="2026-08-28"');
-    expect(html.overview).toContain(nb("60 %"));
-    expect(html.overview).toContain("71 dní");
+    expect(html.overview).toContain("Po termínu");
+    // Two payments are overdue: the page says so and lists them.
+    expect(html.overview).toContain("2 platby po splatnosti");
+    expect(html.overview).toContain("Platby po splatnosti");
+    expect(html.overview).toContain("Nejbližší uzavření");
   });
 
   test("the deals: tabs, a deal with its activities, closing", () => {
-    expect(html.deals).toContain("Všechny (14)");
-    expect(html.deals).toContain("Otevřené (9)");
-    expect(html.deals).toContain("Vyhrané (3)");
-    expect(html.deals).toContain("Ztracené (2)");
+    expect(html.deals).toContain("Případy");
+    expect(html.deals).toContain('aria-current="page">Všechny</a>');
+    expect(html.deals).toContain("Hodnota aktivních");
+    expect(html.deals).toContain(nb("2 435 900,10 Kč"));
+    expect(html.deals).toContain(nb("759 400,00 Kč"));
+    expect(html.open).toContain("Aktivní");
+    expect(html.open).not.toContain("Vybavení prodejny");
     expect(html.lost).toContain("Konkurence");
     expect(html.lost).not.toContain("Vybavení prodejny");
     expect(html.deal).toContain("Chladicí vozy do flotily");
-    expect(html.deal).toContain("Vyhráno");
-    expect(html.deal).toContain("Ztraceno");
+    expect(html.deal).toContain("Označit jako vyhraný");
+    expect(html.deal).toContain("Označit jako ztracený");
     expect(html.deal).toContain("Aktivity");
     expect(html.deal).toContain("Poslat upravené podmínky");
     expect(html.wonDeal).toContain("Upravit uzavření");
     expect(html.wonDeal).toContain("Znovu otevřít");
+    expect(html.wonDeal).toContain("Plán plateb");
+    expect(html.wonDeal).toContain("Cenové nabídky");
     expect(html.newDeal).toContain("Nový obchodní případ");
   });
 
@@ -187,10 +276,12 @@ describe("pages in English", () => {
   const html = pages("en");
 
   test("say the same in English", () => {
-    expect(html.overview).toContain("Sales overview");
-    expect(html.overview).toContain(nb("CZK 802,625.19"));
-    expect(html.overview).toContain("71 days");
-    expect(html.deals).toContain("Won (3)");
+    expect(html.overview).toContain("Overview");
+    expect(html.overview).toContain(nb("CZK 170,780.00"));
+    expect(html.overview).toContain("Closing soonest");
+    expect(html.deals).toContain("Value of won deals");
+    expect(html.forecast).toContain("Forecast 2026");
+    expect(html.quotes).toContain("Quotes");
     expect(html.deal).toContain("Activities");
     expect(html.settings).toContain("Pipeline stages");
   });
@@ -203,6 +294,49 @@ describe("pages in English", () => {
         czech: [],
       });
     }
+  });
+});
+
+describe("Getting started on the overview", () => {
+  test("an empty start shows every step with its place and its sentence for the agent", () => {
+    const html = render("cs", <OverviewPage data={appDataOf(emptyData("cs"))} today={TODAY} />);
+    expect(html).toContain("Začínáme s Obchodními případy");
+    expect(html).toContain("0 z 5");
+    for (const step of [
+      "Údaje vaší firmy",
+      "Obchodníci",
+      "Ceník",
+      "Firmy a případy",
+      "Pošta a agent",
+    ]) {
+      expect(html).toContain(step);
+    }
+    expect(html).toContain('data-ds-copy="Nahrál jsem export z našeho dosavadního CRM');
+    expect(html).toContain('href="#/import"');
+  });
+
+  test("a step leads to Import only for what Import takes", () => {
+    for (const locale of ["cs", "en"] as const) {
+      const steps = startSteps(appDataOf(emptyData(locale)), locale);
+      const to = Object.fromEntries(steps.map((step) => [step.id, step.action?.href]));
+      expect(to).toEqual({
+        company: "#/settings",
+        salespeople: "#/salespeople",
+        pricebook: "#/pricebook",
+        deals: "#/import",
+        mail: undefined,
+      });
+    }
+    expect([...IMPORT_KINDS]).toEqual(["companies", "contacts", "deals"]);
+  });
+
+  test("a step ticks itself off by the data, and a finished list does not show", () => {
+    const salespeople = { ...appDataOf(emptyData("en")), salespeople: appData("en").salespeople };
+    const one = render("en", <OverviewPage data={salespeople} today={TODAY} />);
+    expect(one).toContain("1 of 5");
+    expect(render("en", <OverviewPage data={appData("en")} today={TODAY} />)).not.toContain(
+      "Getting started with Deals",
+    );
   });
 });
 
@@ -221,6 +355,234 @@ describe("ARES on a company's page", () => {
     expect(
       render("cs", <CompanyPage data={on} id="C-0001" onChanged={changed} />, false),
     ).not.toContain("Dohledat v ARES");
+  });
+});
+
+describe("a quote with an amount too large to count", () => {
+  const data = appData("cs");
+  const quote = data.quotes.find((entry) => entry.value.status === "draft")?.value as Quote;
+  const formOf = (lines: { quantity: string; unitPrice: string }[]): QuoteForm => {
+    const form = quoteFormOf(quote, "cs");
+    const first = form.lines[0] as LineForm;
+    return {
+      ...form,
+      lines: lines.map((line, index) => ({ ...first, discount: "", ...line, id: `l${index + 1}` })),
+    };
+  };
+  const card = (form: QuoteForm) =>
+    render(
+      "cs",
+      <>
+        <QuoteLines
+          form={form}
+          setForm={() => {}}
+          problems={problemsOf(form, "cs").lines}
+          settings={data.settings.value}
+          pricebook={[]}
+          locked={false}
+          discounts={false}
+          onDiscounts={() => {}}
+        />
+        <QuoteSummary
+          form={form}
+          update={() => {}}
+          totals={previewTotals(form, "cs")}
+          problems={problemsOf(form, "cs")}
+          currency="CZK"
+          closed={false}
+        />
+      </>,
+    );
+
+  test("typing it marks the line, keeps the editor and does not build the quote", () => {
+    const form = formOf([
+      { quantity: "1000000", unitPrice: "100000000" },
+      { quantity: "2", unitPrice: "10" },
+    ]);
+    const problems = problemsOf(form, "cs");
+    expect(problems.lines).toEqual({ l1: { amount: true } });
+    expect(problems.any).toBe(true);
+    expect(previewTotals(form, "cs")).toBeNull();
+    expect(buildQuote(quote, form, "cs")).toBeNull();
+    const html = card(form);
+    expect(html).toContain("Cena × počet je víc než");
+    expect(html).toContain(nb("20,00 Kč"));
+  });
+
+  test("lines that fit but sum too high mark the total", () => {
+    const most = { quantity: "1", unitPrice: "1000000000000" };
+    expect(previewTotals(formOf([most]), "cs")).not.toBeNull();
+    const form = formOf([most, most]);
+    expect(problemsOf(form, "cs")).toEqual({ lines: {}, any: true, total: true });
+    expect(buildQuote(quote, form, "cs")).toBeNull();
+    expect(card(form)).toContain("Součet položek je víc než");
+  });
+
+  test("a price with a misplaced comma is no amount in English", () => {
+    const line = (unitPrice: string) => formOf([{ quantity: "1", unitPrice }]);
+    expect(problemsOf(line("1,5"), "en").lines).toEqual({ l1: { unitPrice: true } });
+    expect(problemsOf(line("1,234.50"), "en").lines).toEqual({});
+  });
+
+  test("a price beyond the limit is no amount", () => {
+    const form = formOf([{ quantity: "1", unitPrice: "1000000000000,01" }]);
+    expect(problemsOf(form, "cs").lines).toEqual({ l1: { unitPrice: true } });
+  });
+});
+
+describe("what the page keeps from being lost", () => {
+  const data = appData("cs");
+
+  test("a sent quote prints the supplier and the contact it was sent with", () => {
+    const settings = data.settings.value;
+    const later: AppData = {
+      ...data,
+      settings: stored({
+        ...settings,
+        billingEntities: (settings.billingEntities ?? []).map((entry) => ({
+          ...entry,
+          name: "Přejmenovaná s.r.o.",
+        })),
+      }),
+      contacts: data.contacts.map((entry) => stored({ ...entry.value, name: "Někdo Jiný" })),
+    };
+    for (const id of ["Q-2026-0001-r1", "Q-2026-0001-r2"]) {
+      const html = render("cs", <QuotePrintPage data={later} id={id} />);
+      expect(html).toContain("Vzorová obchodní s.r.o.");
+      expect(html).toContain("Eva Smyšlená");
+      expect(html).not.toContain("Přejmenovaná");
+      expect(html).not.toContain("Někdo Jiný");
+    }
+    // A draft follows the settings.
+    const draft = data.quotes.find((entry) => entry.value.status === "draft")?.value as Quote;
+    expect(render("cs", <QuotePrintPage data={later} id={draft.id} />)).toContain("Přejmenovaná");
+  });
+
+  test("a sent quote takes only its note and the acceptance of its terms", () => {
+    const sent = data.quotes.find((entry) => entry.value.id === "Q-2026-0001-r2")?.value as Quote;
+    const form = quoteFormOf(sent, "cs");
+    const built = buildQuote(
+      sent,
+      {
+        ...form,
+        title: "Přepsáno",
+        vatRate: "x",
+        note: "Volat v lednu",
+        commercial: { ...form.commercial, evidence: "e-mail" },
+      },
+      "cs",
+    );
+    expect(built).toMatchObject({ note: "Volat v lednu", commercialTerms: { evidence: "e-mail" } });
+    expect(offeredContent(built as Quote)).toEqual(offeredContent(sent));
+    const page = (id: string) =>
+      render("cs", <QuotePage data={data} id={id} onChanged={changed} />);
+    const draft = data.quotes.find((entry) => entry.value.status === "draft")?.value as Quote;
+    expect(page(sent.id)).toContain("Nabídku už zákazník má");
+    expect(page(sent.id)).toContain('<fieldset class="form-fieldset" disabled="">');
+    expect(page(draft.id)).not.toContain("Nabídku už zákazník má");
+    expect(page(draft.id)).not.toContain('<fieldset class="form-fieldset" disabled="">');
+    // The list offers a sent quote no way back to a draft.
+    const list = render("cs", <QuoteListPage data={data} onChanged={changed} />);
+    const choices = (id: string) =>
+      new RegExp(`Status|Stav nabídky ${id}"[^>]*>(.*?)</select>`).exec(list)?.[1] ?? "";
+    expect(choices(draft.id)).toContain('value="draft"');
+    expect(choices(sent.id)).toContain('value="approved"');
+    expect(choices(sent.id)).not.toContain('value="draft"');
+  });
+
+  test("a change of the language asks before it loses unsaved settings", () => {
+    const calls: string[] = [];
+    const choose = (unsaved: boolean) =>
+      changeLanguage(
+        "en",
+        unsaved,
+        (next) => calls.push(`ask ${next}`),
+        (next) => calls.push(`change ${next}`),
+      );
+    choose(true);
+    expect(calls).toEqual(["ask en"]);
+    choose(false);
+    expect(calls).toEqual(["ask en", "change en"]);
+  });
+
+  test("a month's note changed by somebody else is a conflict, not an update", () => {
+    const at = (revision: string) => ({ value: { id: "2026-12", text: "x" }, revision });
+    expect(noteDrift(at("r1"), at("r1"))).toBe("none");
+    expect(noteDrift(undefined, undefined)).toBe("none");
+    expect(noteDrift(at("r1"), at("r2"))).toBe("changed");
+    // Written meanwhile in a month that had none, and removed meanwhile.
+    expect(noteDrift(undefined, at("r1"))).toBe("changed");
+    expect(noteDrift(at("r1"), undefined)).toBe("gone");
+  });
+
+  test("the print of a draft asks to mark it as sent only after it was sent", () => {
+    const [cs, en] = (["cs", "en"] as const).map((locale) => {
+      const page = appData(locale);
+      const draft = page.quotes.find((entry) => entry.value.status === "draft")?.value as Quote;
+      return render(locale, <QuotePrintPage data={page} id={draft.id} />);
+    });
+    expect(cs).toContain("Jako odeslanou ji v editoru označte, až ji opravdu pošlete.");
+    expect(en).toContain("Mark it as sent in the editor once you have really sent it");
+  });
+
+  test("the App's description names no weighted forecast, which it does not have", () => {
+    expect(manifest.lazurio.runtime.description).toMatch(/forecast/i);
+    expect(JSON.stringify(manifest)).not.toMatch(/weighted|vážen/i);
+  });
+
+  test("another price list item takes its own description, the person's own stays", () => {
+    const [from, to] = [
+      { id: "I-0001", name: "Stůl", description: "Dub", unit: "ks", unitPrice: 100, active: true },
+      { id: "I-0002", name: "Židle", unit: "ks", unitPrice: 50, active: true },
+    ];
+    if (!from || !to) throw new Error("no items");
+    const line = quoteFormOf(data.quotes[0]?.value, "cs").lines[0] as LineForm;
+    const copied = { ...line, pricebookItemId: from.id, description: "Dub" };
+    expect(lineWithItem(copied, to, [from, to], "cs")).toMatchObject({
+      pricebookItemId: "I-0002",
+      name: "Židle",
+      description: "",
+      unitPrice: "0,50",
+    });
+    const own = { ...copied, description: "Podle výkresu" };
+    expect(lineWithItem(own, to, [from, to], "cs").description).toBe("Podle výkresu");
+  });
+
+  test("an invoiced payment and the split of its plan are locked in the editor", () => {
+    const plan = (invoicedOn?: string) =>
+      render(
+        "cs",
+        <PaymentPlanEditor
+          value={{
+            status: "planned",
+            payments: [
+              { id: "p1", month: "2026-10", amount: 40, ...(invoicedOn ? { invoicedOn } : {}) },
+              { id: "p2", month: "2026-12", amount: 60 },
+            ],
+          }}
+          total={100}
+          currency="CZK"
+          today={TODAY}
+          idPrefix="plan"
+          onChange={() => {}}
+        />,
+      );
+    const locked = (html: string, id: string) =>
+      new RegExp(`<input[^>]*id="plan-${id}"[^>]*>`).exec(html)?.[0].includes('disabled=""');
+    const html = plan("2026-10-21");
+    for (const field of ["month", "share", "amount"]) {
+      expect({ field, locked: locked(html, `${field}-p1`) }).toEqual({ field, locked: true });
+      expect({ field, locked: locked(html, `${field}-p2`) }).toEqual({ field, locked: false });
+      expect(locked(plan(), `${field}-p1`)).toBe(false);
+    }
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>(<span[^>]*>)?50\/50/);
+    expect(html).toContain("Nejdřív u platby zrušte fakturu.");
+  });
+
+  test("a broken CSV is an error of the file, never a table", () => {
+    expect(readTable("")).toEqual({ table: null, malformed: null });
+    expect(readTable('a,b\n"x,y').malformed?.row).toBe(2);
+    expect(readTable("a,b\nx,y").table?.rows).toEqual([["x", "y"]]);
   });
 });
 
@@ -256,7 +618,7 @@ describe("the worst real data", () => {
     const html = pages("cs", data);
     expect(html.overview).toContain("Žádný případ.");
     expect(html.overview).toContain("0 případů");
-    expect(html.deals).toContain("Žádný případ v této záložce.");
+    expect(html.deals).toContain("Zatím žádný obchodní případ.");
     expect(html.companies).toContain("Zatím žádná firma.");
     expect(html.contacts).toContain("Zatím žádný kontakt.");
     expect(html.newDeal).toContain("Nejdřív založte firmu.");
@@ -411,6 +773,54 @@ describe("a form over a record that changes meanwhile", () => {
     colleagues: (value: T) => unknown;
     submit: (data: AppData, base: Stored<T> | undefined, form: F) => Promise<Stored<T>>;
   }
+
+  test("a month's note is saved from the revision its editing began on", async () => {
+    const noteOf = (from: AppData) =>
+      from.forecastNotes.find((entry) => entry.value.id === "2026-12");
+    const edit = { base: noteOf(await loadAppData()), text: "Rozepsáno" };
+    const colleague = { id: "2026-12", text: "Poznámka kolegy" };
+    await store.save("forecastNotes", colleague, edit.base?.revision ?? null);
+    // Another action loads the data again under the open text.
+    const now = noteOf(await loadAppData());
+    expect(noteDrift(edit.base, now)).toBe("changed");
+    const refused = await submitNote("2026-12", edit).catch((error: unknown) => error);
+    expect(refused).toMatchObject({ code: "record_changed", currentRevision: now?.revision });
+    expect(noteOf(await loadAppData())?.value.text).toBe("Poznámka kolegy");
+    // A month that had no note when the editing began is no different.
+    const first = { base: undefined, text: "Rozepsáno" };
+    await store.save("forecastNotes", { ...colleague, id: "2027-03" }, null);
+    expect(await submitNote("2027-03", first).catch((error: unknown) => error)).toMatchObject({
+      code: "record_changed",
+    });
+    // From the note stored now it goes through.
+    await submitNote("2026-12", { base: now, text: " Po dohodě " });
+    expect(noteOf(await loadAppData())?.value.text).toBe("Po dohodě");
+  });
+
+  test("a preview opens over the saved edits, and not at all while they cannot be saved", async () => {
+    const quoteOf = (from: AppData) =>
+      from.quotes.find((entry) => entry.value.status === "draft") as Stored<Quote>;
+    const base = quoteOf(await loadAppData());
+    const typed = { ...quoteFormOf(base.value, "cs"), title: "Nový název" };
+    let page = await loadAppData();
+    const printed: string[] = [];
+    const preview = (form: QuoteForm) =>
+      previewQuote(
+        () => submitQuote(base, form, "cs"),
+        async () => {
+          page = await loadAppData();
+        },
+        () => {
+          printed.push(render("cs", <QuotePrintPage data={page} id={base.value.id} />));
+        },
+      );
+    await preview({ ...typed, title: " " });
+    expect(printed).toEqual([]);
+    expect(quoteOf(await loadAppData())).toEqual(base);
+    await preview(typed);
+    expect(printed).toHaveLength(1);
+    expect(printed[0]).toContain("Nový název");
+  });
 
   const f = formatIn("cs", "CZK");
   const deal: Case<Deal, ReturnType<typeof dealFormOf>> = {
@@ -580,7 +990,13 @@ describe("a form over a record that changes meanwhile", () => {
   test("the settings: the edits outlive a reload, and a stale save is record_changed", async () => {
     const opened = await loadAppData();
     let state = openForm(opened.settings, settingsFormOf);
-    state = { ...state, form: { ...state.form, owners: "Jana Ukázková\nNový Obchodník" } };
+    state = {
+      ...state,
+      form: {
+        ...state.form,
+        types: [...state.form.types, { key: "new-1", id: "", label: "Nový typ" }],
+      },
+    };
 
     // A colleague renames a stage; another action reloads the data.
     await api.saveSettings(
@@ -604,7 +1020,7 @@ describe("a form over a record that changes meanwhile", () => {
       detailKey("settings", reloaded.settings.revision, true),
     );
     state = followRecord(state, reloaded.settings, settingsFormOf);
-    expect(state.form.owners).toBe("Jana Ukázková\nNový Obchodník");
+    expect(state.form.types.at(-1)?.label).toBe("Nový typ");
     expect(state.base?.revision).toBe(opened.settings.revision);
     expect(driftOf(state.base, reloaded.settings)).toBe("changed");
 
@@ -617,27 +1033,33 @@ describe("a form over a record that changes meanwhile", () => {
     });
     const after = await loadAppData();
     expect(after.settings.value.stages[0]?.label).toBe("Zájemce");
-    expect(after.settings.value.owners).toEqual(opened.settings.value.owners);
+    expect(after.settings.value.dealTypes).toEqual(opened.settings.value.dealTypes);
   });
 
   test("the settings: what is typed while a save waits stays in the form", async () => {
     const opened = await loadAppData();
     let state = openForm(opened.settings, settingsFormOf);
-    state = { ...state, form: { ...state.form, owners: "Jana Ukázková\nNový Obchodník" } };
+    state = {
+      ...state,
+      form: {
+        ...state.form,
+        types: [...state.form.types, { key: "new-1", id: "", label: "Nový typ" }],
+      },
+    };
     const submitted = state.form;
     const sending = submitSettings(opened.settings, submitted);
     // The person switches the ARES lookup on before the save answers.
     state = { ...state, form: { ...state.form, ares: true } };
     const stored = await sending;
     state = afterSave(state, stored, submitted, settingsFormOf);
-    expect(state.form.owners).toBe("Jana Ukázková\nNový Obchodník");
+    expect(state.form.types.at(-1)?.label).toBe("Nový typ");
     expect(state.form.ares).toBe(true);
     expect(state.base?.revision).toBe(stored.revision);
     expect(stored.value.aresLookup).toBe(false);
     expect(isTouched(state, settingsFormOf)).toBe(true);
     const next = await submitSettings(state.base ?? stored, state.form);
     expect(next.value.aresLookup).toBe(true);
-    expect(next.value.owners).toEqual(["Jana Ukázková", "Nový Obchodník"]);
+    expect(next.value.dealTypes).toContainEqual({ id: "novy-typ", label: "Nový typ" });
   });
 
   test("the notice says what happened and offers the current version or going on", () => {
@@ -697,7 +1119,7 @@ describe("two pages over one store", () => {
       await api.createDeal({
         title: "Vybavení recepce",
         companyId: "C-0001",
-        owner: "Jana Ukázková",
+        ownerId: "S-0001",
         stageId: "qualified",
         value: 6_400_000,
         expectedClose: "2027-03-31",
@@ -719,7 +1141,7 @@ describe("two pages over one store", () => {
         expect(shown).toContain("Vybavení recepce");
         expect(shown).toContain("Přejmenovaný případ");
       }
-      expect(list).toContain("Všechny (15)");
+      expect(list).toContain(">10</span>");
     } finally {
       stop.abort();
       store.close();

@@ -1,0 +1,887 @@
+/* The forecast page, the payment plan editor and the overview's panels.
+   Colours are the design system's --ds-* tokens, sizes the App's look
+   (styles/look.css). */
+
+/* Filters and the year */
+.forecast-filters .ds-select-wrap,
+.forecast-year .ds-select-wrap {
+  display: block;
+}
+
+.forecast-filter {
+  flex: 0 1 220px;
+  min-width: 0;
+}
+
+.forecast-on-the-way {
+  margin: 0 0 0 auto;
+  white-space: nowrap;
+}
+
+/* Months: one column per month, its parts stacked, the quarters under them. */
+.forecast-chart {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.forecast-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.shell .forecast-chart-title {
+  margin: 0;
+  color: var(--deals-ink-text);
+  font-size: var(--deals-text);
+  font-weight: var(--deals-weight);
+}
+
+.forecast-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  color: var(--deals-ink-muted);
+  font-size: var(--deals-small);
+  list-style: none;
+}
+
+.forecast-chart-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.forecast-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+/* The colours of the parts, in the swatches and the columns. */
+.forecast-swatch.is-paid,
+.forecast-column-part.is-paid {
+  background: var(--ds-color-data);
+}
+
+.forecast-swatch.is-invoiced,
+.forecast-column-part.is-invoiced {
+  background: color-mix(in srgb, var(--ds-color-data) 50%, var(--ds-color-surface));
+}
+
+.forecast-swatch.is-overdue,
+.forecast-column-part.is-overdue {
+  background: color-mix(in srgb, var(--ds-color-danger) 62%, var(--ds-color-surface));
+}
+
+.forecast-swatch.is-planned,
+.forecast-column-part.is-planned {
+  background: var(--ds-color-data-soft);
+}
+
+.forecast-chart-plot {
+  position: relative;
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  height: 220px;
+}
+
+.forecast-chart-ticks {
+  position: absolute;
+  inset: 22px 0 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.forecast-chart-ticks li {
+  position: absolute;
+  right: 0;
+  left: 52px;
+  border-bottom: 0.5px solid var(--deals-line);
+}
+
+.forecast-chart-ticks li:last-child {
+  border-bottom-color: var(--deals-line-strong);
+}
+
+.forecast-chart-ticks span {
+  position: absolute;
+  bottom: -8px;
+  left: -52px;
+  width: 44px;
+  color: var(--deals-ink-muted);
+  font-size: var(--deals-tiny);
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.forecast-chart-columns {
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 4px;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.forecast-chart-columns > li {
+  min-width: 0;
+}
+
+.forecast-column {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 28px;
+  width: 100%;
+  height: 100%;
+  padding: 22px 0 0;
+  border: 0;
+  border-radius: var(--deals-radius-item);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--deals-fade) ease;
+}
+
+.forecast-column-track {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 0;
+}
+
+.forecast-column-stack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: min(28px, 64%);
+  min-height: 2px;
+  overflow: visible;
+}
+
+.forecast-column-part {
+  min-height: 2px;
+  flex-basis: 0;
+}
+
+.forecast-column-part:first-of-type {
+  border-radius: 4px 4px 0 0;
+}
+
+.forecast-column-value {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  color: var(--deals-ink-text);
+  font-size: var(--deals-tiny);
+  font-weight: var(--deals-weight-strong);
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.forecast-column-month {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--deals-ink-muted);
+  font-size: var(--deals-small);
+}
+
+.forecast-column-month-narrow {
+  display: none;
+}
+
+.forecast-column-note {
+  width: 12px;
+  height: 12px;
+}
+
+.forecast-column.is-current .forecast-column-month {
+  color: var(--deals-ink);
+  font-weight: var(--deals-weight-strong);
+}
+
+.forecast-column.is-current {
+  background: var(--deals-frame);
+}
+
+.forecast-column.is-over {
+  background: color-mix(in srgb, var(--ds-color-accent) 9%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ds-color-accent) 45%, transparent);
+}
+
+.forecast-column:focus-visible {
+  outline: 2px solid var(--ds-color-focus);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .forecast-column:hover {
+    background: var(--deals-hover);
+  }
+
+  .forecast-column:hover .forecast-column-month {
+    color: var(--deals-ink);
+  }
+}
+
+.forecast-chart-quarters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0 0 0 52px;
+  padding: 10px 0 0;
+  border-top: 0.5px solid var(--deals-line);
+  list-style: none;
+}
+
+.forecast-chart-quarters li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 0 8px;
+  padding: 0 8px;
+}
+
+.forecast-chart-quarters li + li {
+  border-left: 0.5px solid var(--deals-line);
+}
+
+.forecast-quarter-name {
+  color: var(--deals-ink-muted);
+  font-weight: var(--deals-weight-strong);
+}
+
+.forecast-quarter-amount {
+  color: var(--deals-ink);
+  font-weight: var(--deals-weight-strong);
+}
+
+.forecast-chart-quarters .small {
+  grid-column: 1 / -1;
+  text-align: right;
+}
+
+@media (max-width: 720px) {
+  .forecast-chart-plot {
+    grid-template-columns: 40px minmax(0, 1fr);
+    height: 180px;
+  }
+
+  .forecast-chart-ticks li {
+    left: 40px;
+  }
+
+  .forecast-chart-ticks span {
+    left: -40px;
+    width: 34px;
+  }
+
+  .forecast-column-value,
+  .forecast-column-note,
+  .forecast-column-month-wide {
+    display: none;
+  }
+
+  .forecast-column-month-narrow {
+    display: inline;
+  }
+
+  .forecast-chart-columns {
+    gap: 1px;
+  }
+
+  .forecast-chart-quarters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 8px;
+    margin-left: 0;
+  }
+
+  .forecast-chart-quarters li:nth-child(3) {
+    border-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .forecast-column {
+    transition: none;
+  }
+}
+
+/* Unassigned */
+.forecast-unassigned {
+  margin-bottom: var(--ds-space-20);
+}
+
+.forecast-section-head p {
+  margin: 0 0 var(--ds-space-12);
+}
+
+.forecast-unassigned-list {
+  display: grid;
+  gap: var(--ds-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.forecast-unassigned-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--ds-space-12);
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--deals-card);
+  box-shadow: var(--deals-shadow-card);
+}
+
+.forecast-unassigned-item[draggable="true"] {
+  cursor: grab;
+}
+
+.forecast-unassigned-item.is-dragging {
+  opacity: 0.5;
+}
+
+.forecast-unassigned-main {
+  display: grid;
+  min-width: 0;
+}
+
+.forecast-unassigned-main > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.forecast-unassigned-value {
+  font-weight: var(--deals-weight-strong);
+}
+
+/* Month panels: one quiet card per month, a summary row that opens to the
+ * note and the month's rows inside the same card. */
+.forecast-panels {
+  display: grid;
+  gap: var(--ds-space-8);
+  margin-bottom: var(--ds-space-24);
+}
+
+.forecast-month {
+  min-width: 0;
+  border-radius: var(--deals-radius-card);
+  background: var(--deals-card);
+  box-shadow: var(--deals-shadow-card);
+  scroll-margin-top: var(--ds-space-16);
+}
+
+.forecast-month.is-open {
+  margin-block: var(--ds-space-8);
+}
+
+/* The month's name is the heading; its figures read as body text. */
+.forecast-month .forecast-month-head {
+  margin: 0;
+  font-size: var(--deals-text);
+  font-weight: var(--deals-weight);
+  line-height: var(--deals-text-leading);
+}
+
+.forecast-month-toggle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 16px;
+  align-items: center;
+  gap: var(--ds-space-16);
+  width: 100%;
+  min-height: 46px;
+  margin: 0;
+  padding: var(--ds-space-4) var(--ds-space-16);
+  border: 0;
+  border-radius: var(--deals-radius-card);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--deals-fade) var(--deals-ease);
+}
+
+.forecast-month.is-open .forecast-month-toggle {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.forecast-month-toggle:focus-visible {
+  outline: 2px solid var(--ds-color-focus);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .forecast-month-toggle:hover {
+    background: var(--deals-hover);
+  }
+}
+
+.forecast-month-name {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-8);
+  min-width: 0;
+}
+
+.forecast-month-label {
+  overflow: hidden;
+  color: var(--deals-ink-strong);
+  font-size: var(--deals-heading);
+  font-weight: var(--deals-weight-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.forecast-month-label::first-letter {
+}
+
+.forecast-month-figures {
+  display: grid;
+  grid-template-columns: 56px repeat(3, 128px);
+  gap: var(--ds-space-16);
+}
+
+.forecast-month-figure {
+  display: grid;
+  min-width: 0;
+}
+
+.forecast-month-figure-label {
+  color: var(--deals-ink-muted);
+  font-size: var(--deals-small);
+  line-height: var(--deals-small-leading);
+}
+
+.forecast-month-figure .num {
+  overflow: hidden;
+  font-weight: var(--deals-weight-strong);
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.forecast-month-chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--deals-ink-muted);
+  transition: transform var(--deals-fade) var(--deals-ease);
+}
+
+.forecast-month.is-open .forecast-month-chevron {
+  transform: rotate(180deg);
+}
+
+.forecast-month-body {
+  display: grid;
+  gap: var(--ds-space-12);
+  min-width: 0;
+  padding: var(--ds-space-12) var(--ds-space-16) var(--ds-space-16);
+  box-shadow: inset 0 0.5px 0 var(--deals-line);
+}
+
+.forecast-month-body[hidden] {
+  display: none;
+}
+
+/* Inside the month's card the table trades its own card for a hairline. */
+.shell .forecast-month-body .ds-table-wrap {
+  border-radius: var(--deals-radius-item);
+  box-shadow: var(--deals-ring);
+}
+
+.forecast-month-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ds-space-8);
+}
+
+.forecast-month-tools .forecast-note {
+  flex: 1 1 320px;
+}
+
+.forecast-month-add {
+  margin-left: auto;
+}
+
+@media (max-width: 720px) {
+  .forecast-month-toggle {
+    grid-template-columns: minmax(0, 1fr) 16px;
+    row-gap: var(--ds-space-4);
+    padding-block: var(--ds-space-8);
+  }
+
+  /* On a narrow screen the figures flow as "label value" pairs. */
+  .forecast-month-figures {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1;
+    grid-row: 2;
+    gap: 0 var(--ds-space-12);
+  }
+
+  .forecast-month-figure {
+    display: flex;
+    align-items: baseline;
+    gap: var(--ds-space-4);
+  }
+
+  .forecast-month-tools .forecast-note {
+    flex-basis: 160px;
+  }
+
+  .forecast-month-chevron {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .forecast-month-body {
+    padding-inline: var(--ds-space-12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .forecast-month-toggle,
+  .forecast-month-chevron {
+    transition: none;
+  }
+}
+
+.forecast-row-title {
+  display: grid;
+  min-width: 0;
+}
+
+.forecast-row-title > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.forecast-row--overdue td {
+  background: color-mix(in srgb, var(--ds-color-danger) 4%, transparent);
+}
+
+.forecast-row-actions {
+  display: inline-flex;
+  gap: var(--ds-space-2);
+}
+
+.forecast-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ds-space-8);
+}
+
+.forecast-note--editing {
+  display: grid;
+}
+
+.forecast-note-text {
+  display: flex;
+  flex: 1 1 320px;
+  gap: var(--ds-space-8);
+  margin: 0;
+  padding: var(--ds-space-8) var(--ds-space-12);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-color-warning-soft);
+}
+
+.forecast-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ds-space-8);
+}
+
+.forecast-note-actions .small {
+  margin-right: auto;
+}
+
+/* Summary */
+.forecast-summary {
+  margin-bottom: var(--ds-space-16);
+}
+
+.forecast-share {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-8);
+}
+
+.forecast-share-bar {
+  display: inline-block;
+  width: 56px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-color-surface-muted);
+}
+
+.forecast-share-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-color-data);
+}
+
+.forecast-hint {
+  margin-top: var(--ds-space-8);
+}
+
+/* The payment plan editor */
+.plan-editor {
+  display: grid;
+  gap: var(--ds-space-12);
+  min-width: 0;
+}
+
+.plan-editor-mode,
+.plan-editor-quick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-8);
+}
+
+.plan-editor-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-8);
+}
+
+.plan-editor-count .ds-select {
+  width: auto;
+  min-width: 72px;
+}
+
+.plan-editor-rows {
+  display: grid;
+  gap: var(--ds-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-editor-row {
+  display: grid;
+  grid-template-columns: 24px minmax(130px, 1fr) minmax(110px, 1fr) 96px minmax(130px, 1.2fr) 40px;
+  align-items: end;
+  gap: var(--ds-space-8);
+}
+
+.plan-editor-number {
+  padding-bottom: var(--ds-space-12);
+}
+
+.plan-editor-field {
+  display: grid;
+  gap: var(--ds-space-2);
+  min-width: 0;
+}
+
+.plan-editor-field .ds-input {
+  width: 100%;
+  min-width: 0;
+}
+
+.plan-editor-remove {
+  display: flex;
+  justify-content: center;
+  padding-bottom: var(--ds-space-4);
+}
+
+.plan-editor-settled {
+  grid-column: 2 / -1;
+}
+
+.plan-editor-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-8) var(--ds-space-24);
+  margin: 0;
+  padding: var(--ds-space-12);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-color-surface-muted);
+}
+
+.plan-editor-summary div {
+  display: grid;
+}
+
+.plan-editor-summary dt {
+  color: var(--deals-ink-muted);
+  font-size: var(--deals-small);
+}
+
+.plan-editor-summary dd {
+  margin: 0;
+  font-weight: var(--deals-weight-strong);
+  text-align: start;
+}
+
+/* The overview */
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--ds-space-16);
+}
+
+.overview-grid > * {
+  min-width: 0;
+}
+
+.overview-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ds-space-8);
+}
+
+.overview-list {
+  display: grid;
+  gap: var(--ds-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.overview-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ds-space-12);
+  padding-bottom: var(--ds-space-8);
+  border-bottom: 0.5px solid var(--deals-line-strong);
+}
+
+.overview-list li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.overview-list-main {
+  display: grid;
+  min-width: 0;
+}
+
+.overview-list-main > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.overview-list-side {
+  display: grid;
+  justify-items: end;
+  flex-shrink: 0;
+}
+
+@media (max-width: 720px) {
+  .plan-editor-row {
+    grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr) 40px;
+  }
+
+  .plan-editor-month {
+    grid-column: 2;
+  }
+
+  .plan-editor-label {
+    grid-column: 3;
+  }
+
+  .plan-editor-remove {
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  .plan-editor-share {
+    grid-column: 2;
+  }
+
+  .plan-editor-amount {
+    grid-column: 3 / 5;
+  }
+
+  .plan-editor-row {
+    padding-bottom: var(--ds-space-8);
+    border-bottom: 0.5px solid var(--deals-line-strong);
+  }
+}
+
+@media (max-width: 480px) {
+  .forecast-filter {
+    flex: 1 1 100%;
+  }
+
+  .forecast-on-the-way {
+    margin-left: 0;
+  }
+
+  .forecast-unassigned-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .forecast-unassigned-item .ds-button {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+/* Figures in tiles read from the left, under their labels. */
+.forecast-page .stat-tile-value,
+.stats-page .stat-tile-value,
+.overview-page .stat-tile-value {
+  text-align: start;
+}
+
+@media (max-width: 480px) {
+  .forecast-page .stat-tile-value,
+  .stats-page .stat-tile-value,
+  .overview-page .stat-tile-value {
+    font-size: 18px;
+  }
+
+  .plan-editor-month {
+    grid-column: 2 / 4;
+  }
+
+  .plan-editor-share {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .plan-editor-amount {
+    grid-column: 3 / 5;
+    grid-row: 2;
+  }
+
+  .plan-editor-label {
+    grid-column: 2 / 5;
+    grid-row: 3;
+  }
+}

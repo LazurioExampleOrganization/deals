@@ -21,6 +21,7 @@ type Schema = {
   minLength?: number;
   maxLength?: number;
   minItems?: number;
+  maxItems?: number;
   minimum?: number;
   maximum?: number;
   exclusiveMinimum?: number;
@@ -28,6 +29,7 @@ type Schema = {
   properties?: Record<string, Schema>;
   required?: string[];
   additionalProperties?: boolean | Schema;
+  propertyNames?: Schema;
   items?: Schema;
   anyOf?: Schema[];
   oneOf?: Schema[];
@@ -107,8 +109,11 @@ export function check(schema: Schema, value: unknown, at = ""): string[] {
       errors.push(`${here}: must be at most ${schema.maximum}`);
     }
     if (schema.multipleOf !== undefined) {
+      // 10000.005 / 0.001 is not whole in floating point, and is off by more the
+      // larger it is; the tolerance grows with it, as in the App's schemas (Zod).
       const ratio = value / schema.multipleOf;
-      if (Math.abs(ratio - Math.round(ratio)) > 1e-9) {
+      const tolerance = 4 * Number.EPSILON * Math.max(Math.abs(ratio), 1);
+      if (Math.abs(ratio - Math.round(ratio)) >= tolerance) {
         errors.push(`${here}: must be a multiple of ${schema.multipleOf}`);
       }
     }
@@ -116,6 +121,9 @@ export function check(schema: Schema, value: unknown, at = ""): string[] {
   if (Array.isArray(value)) {
     if (schema.minItems !== undefined && value.length < schema.minItems) {
       errors.push(`${here}: needs at least ${schema.minItems} item(s)`);
+    }
+    if (schema.maxItems !== undefined && value.length > schema.maxItems) {
+      errors.push(`${here}: has at most ${schema.maxItems} item(s)`);
     }
     if (schema.items) {
       value.forEach((item, index) => {
@@ -129,9 +137,16 @@ export function check(schema: Schema, value: unknown, at = ""): string[] {
       if (!(key in record)) errors.push(`${at}/${key}: is required`);
     }
     for (const [key, item] of Object.entries(record)) {
+      if (schema.propertyNames && check(schema.propertyNames, key).length > 0) {
+        errors.push(`${at}/${key}: is not an allowed name`);
+        continue;
+      }
       const property = schema.properties?.[key];
       if (property) errors.push(...check(property, item, `${at}/${key}`));
       else if (schema.additionalProperties === false) errors.push(`${at}/${key}: is not allowed`);
+      else if (typeof schema.additionalProperties === "object") {
+        errors.push(...check(schema.additionalProperties, item, `${at}/${key}`));
+      }
     }
   }
   return errors;

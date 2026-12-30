@@ -12,7 +12,7 @@ const MODULE_ROOT = resolve(APP, "..", "..");
 
 const COMMIT = "05bc729581bd1aa1060b73fe8e03b3c38a56dcd3";
 const peers = `{ "peerDependencies": { "astro": "7.4.5", "react": "19.3.1" }, "optionalPeers": ["astro", "react"] }`;
-/** A bun.lock as Bun 1.4.4 writes it for a dependency spec and its locked entry. */
+/** A bun.lock as Bun writes it for a dependency spec and its locked entry. */
 const lockFor = (spec: string, entry: string) =>
   `{\n  "workspaces": {\n    "": {\n      "dependencies": {\n        "design-system": "${spec}",\n      },\n    },\n  },\n  "packages": {\n    "design-system": [${entry}],\n  }\n}\n`;
 const templateSpec = "github:LazurioTemplates/design-system#v2.2.0";
@@ -59,6 +59,30 @@ describe("the design system of the Module", () => {
     expect(lockProblem(sshLock("Example-Org"), spec)).toBeNull();
   });
 
+  // LazurioPlatform root decision 0261: in a personal space the person's own
+  // design system is the module `brand` (`design-system` is kept for an
+  // Organization's root), pinned over SSH like an Organization's.
+  test("in a personal space, the person's own design system `brand` over SSH passes", () => {
+    const spec = "git+ssh://git@github.com/privatelogin/brand.git#v1.0.0";
+    expect(parseDesignSystemPin(spec)).toEqual({
+      kind: "personal",
+      owner: "privatelogin",
+      tag: "v1.0.0",
+    });
+    const lock = lockFor(
+      spec,
+      `"design-system@git+ssh://git@github.com/privatelogin/brand.git#${COMMIT}", ${peers}, "${COMMIT}"`,
+    );
+    expect(lockProblem(lock, spec)).toBeNull();
+    // Locked from another repository, or two different commits: refused.
+    expect(lockProblem(sshLock("privatelogin", COMMIT, "v1.0.0"), spec)).not.toBeNull();
+    const twoCommits = lockFor(
+      spec,
+      `"design-system@git+ssh://git@github.com/privatelogin/brand.git#${COMMIT}", ${peers}, "${"b".repeat(40)}"`,
+    );
+    expect(lockProblem(twoCommits, spec)).not.toBeNull();
+  });
+
   test("refuses anything but a released tag", () => {
     for (const spec of [
       "github:LazurioTemplates/design-system#main",
@@ -68,6 +92,8 @@ describe("the design system of the Module", () => {
       `git+ssh://git@github.com/Example-Org/design-system.git#${COMMIT}`,
       "git+https://github.com/Example-Org/design-system.git#v1.3.0",
       "git+ssh://git@github.com/Example-Org/other-package.git#v1.3.0",
+      "git+ssh://git@github.com/privatelogin/brand.git#main",
+      "git+ssh://git@github.com/privatelogin/brand-kit.git#v1.0.0",
       "file:../design-system",
       "../design-system",
       "2.0.0",

@@ -1,0 +1,226 @@
+/*
+ * The look of Deals on top of the design system: Lazurio's own App look.
+ * The frame (`.ds-app`), the density of every component (32 px controls,
+ * 13.5 px text, rounded-rectangle buttons with a hairline ring), the colour
+ * roles, the depth and the dark theme Grafit come from the design system.
+ * This file only names them for the App's own layout (`--deals-*`), so the
+ * other style files keep one vocabulary.
+ *
+ * Every colour here is a design-system token (`--ds-color-*`, `--ds-shadow-*`),
+ * alone or mixed with transparency (`color-mix`), so an Organization's own
+ * design system still sets the brand, the light and the dark theme.
+ */
+
+:root {
+  /* Type: the design system's App roles. */
+  --deals-text: var(--ds-type-app-body-size);
+  --deals-text-leading: 20px;
+  --deals-small: var(--ds-type-app-meta-size);
+  --deals-small-leading: 17px;
+  --deals-tiny: 11.5px;
+  --deals-title: var(--ds-type-app-title-size);
+  --deals-title-leading: var(--ds-type-app-title-leading);
+  --deals-heading: var(--ds-type-app-heading-size);
+  --deals-weight: 400;
+  --deals-weight-strong: 500;
+  --deals-weight-heading: 600;
+  --deals-tracking-title: var(--ds-type-app-title-tracking);
+
+  /* Ink in steps: strong, ink, text, muted, faint. */
+  --deals-ink-strong: var(--ds-color-ink);
+  --deals-ink: var(--ds-color-ink);
+  --deals-ink-text: color-mix(in srgb, var(--ds-color-ink) 72%, transparent);
+  --deals-ink-muted: var(--ds-color-ink-muted);
+  --deals-ink-faint: var(--ds-color-ink-faint);
+
+  /* Surfaces: the page, white cards on it, grey stages under lifted cards. */
+  --deals-page: var(--ds-color-bg);
+  --deals-panel: var(--ds-color-bg);
+  --deals-card: var(--ds-color-surface);
+  --deals-frame: var(--ds-color-surface-muted);
+  --deals-chip: var(--ds-color-surface-selected);
+  --deals-hover: var(--ds-color-surface-hover);
+  --deals-select: var(--ds-color-surface-selected);
+  --deals-row-hover: color-mix(in srgb, var(--ds-color-ink) 2.5%, transparent);
+  --deals-row-selected: color-mix(in srgb, var(--ds-color-accent) 6%, transparent);
+
+  /* Lines and depth: Lazurio's ring, the controls' ring and the lift. */
+  --deals-line: var(--ds-color-line);
+  --deals-line-soft: color-mix(in srgb, var(--ds-color-line) 60%, transparent);
+  --deals-line-strong: var(--ds-color-line);
+  --deals-ring: var(--ds-shadow-ring);
+  --deals-shadow-card: var(--ds-shadow-ring);
+  --deals-shadow-card-hover: var(--ds-shadow-ring), var(--ds-shadow-lifted);
+  --deals-shadow-lifted: var(--ds-shadow-ring), var(--ds-shadow-lifted);
+  --deals-shadow-field: var(--ds-shadow-control);
+  --deals-shadow-field-hover: var(--ds-shadow-control-hover);
+  --deals-shadow-field-focus: var(--ds-shadow-control-focus);
+
+  /* Radii: Lazurio's shapes. */
+  --deals-radius-pill: var(--ds-radius-pill);
+  --deals-radius-button: var(--ds-radius-md);
+  --deals-radius-field: var(--ds-radius-md);
+  --deals-radius-item: var(--ds-radius-sm);
+  --deals-radius-card: var(--ds-radius-md);
+  --deals-radius-column: var(--ds-radius-md);
+
+  /* Heights */
+  --deals-nav-item: var(--ds-size-app-nav-item);
+  --deals-control-sm: var(--ds-size-app-control-sm);
+  --deals-control: var(--ds-size-app-control-md);
+  --deals-field: var(--ds-size-app-control-md);
+  --deals-row: var(--ds-size-app-row);
+  --deals-row-head: 36px;
+  --deals-bar: 48px;
+
+  /* Motion: one curve, short fades. */
+  --deals-ease: var(--ds-ease-out);
+  --deals-fade: 140ms;
+}
+
+/* ---------- The page ---------- */
+
+body {
+  background: var(--deals-page);
+  color: var(--deals-ink);
+}
+
+.shell :where(h1, h2, h3, h4) {
+  font-weight: var(--deals-weight-heading);
+}
+
+.shell :where(strong, b, th) {
+  font-weight: var(--deals-weight-strong);
+}
+
+.shell :where(h2) {
+  font-family: var(--ds-type-app-heading-font);
+  font-size: var(--deals-heading);
+  line-height: var(--ds-type-app-heading-leading);
+  letter-spacing: var(--ds-type-app-heading-tracking);
+}
+
+.shell :where(h3, h4) {
+  font-size: var(--deals-text);
+  line-height: var(--deals-text-leading);
+}
+
+/* Links in a page: the accent, as in Lazurio. A link with a class of its own
+ * keeps its look. */
+:where(.content-area) a:not([class]) {
+  color: var(--ds-color-accent);
+  text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :where(.content-area) a:not([class]):hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
+/* The name in a table's first column opens the record: ink, no underline. */
+.shell .ds-table tbody td:first-child > a {
+  color: var(--deals-ink);
+  font-weight: var(--deals-weight-strong);
+  text-decoration: none;
+}
+
+.shell .ds-table thead th {
+  font-weight: var(--deals-weight-heading);
+}
+
+/* ---------- Dialogs ---------- */
+
+dialog.ds-dialog {
+  border: 0;
+  border-radius: var(--ds-radius-lg);
+  box-shadow: var(--ds-shadow-ring), var(--ds-shadow-float);
+  font-size: var(--deals-text);
+  line-height: var(--deals-text-leading);
+}
+
+dialog.ds-dialog::backdrop {
+  background: color-mix(in srgb, var(--ds-color-ink) 16%, transparent);
+  backdrop-filter: blur(2px);
+}
+
+dialog.ds-dialog :is(h2, .ds-dialog__title) {
+  font-family: var(--ds-type-app-heading-font);
+  font-size: var(--deals-heading);
+  font-weight: var(--deals-weight-heading);
+}
+
+/* A form in a dialog: two columns, a wide field across both. */
+.dialog-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+}
+
+.dialog-form .field-wide {
+  grid-column: 1 / -1;
+}
+
+/* On a phone a dialog is a sheet from the bottom. */
+@media (max-width: 640px) {
+  dialog.ds-dialog {
+    width: 100vw;
+    max-width: 100vw;
+    max-height: calc(100dvh - 24px);
+    margin: auto 0 0;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .dialog-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Small things ---------- */
+
+.shell .ds-empty__icon {
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-color-surface-muted);
+  color: var(--deals-ink-muted);
+}
+
+.shell code {
+  font-family: var(--ds-type-mono-font);
+  font-size: var(--deals-small);
+}
+
+/* The browser's file button as a secondary button. */
+.shell input[type="file"] {
+  padding: 3px;
+  color: var(--deals-ink-muted);
+}
+
+.shell input[type="file"]::file-selector-button {
+  min-height: var(--deals-control-sm);
+  margin-inline-end: 8px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--deals-radius-button);
+  background: var(--ds-color-surface);
+  box-shadow: var(--ds-shadow-control);
+  color: var(--deals-ink);
+  font: inherit;
+  font-size: var(--deals-small);
+  font-weight: var(--deals-weight-strong);
+  cursor: pointer;
+}
+
+.shell :focus-visible {
+  outline-color: color-mix(in srgb, var(--ds-color-accent) 70%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell *,
+  .shell *::before,
+  .shell *::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

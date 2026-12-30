@@ -15,6 +15,55 @@ export const money = z
   .max(MAX_AMOUNT)
   .describe("An amount in minor units of the currency (haléře): 139000 = 1 390,00 Kč.");
 
+/** A share in basis points, 0–10000: `2100` is 21 %, `1250` is 12,5 %. */
+export const basisPoints = z
+  .int()
+  .min(0)
+  .max(10_000)
+  .describe("A share in basis points: 2100 = 21 %.");
+
+/**
+ * A quantity of a quote line: a positive number with at most three decimals
+ * (`2`, `1.5`, `0.125`). Arithmetic converts it to thousandths first
+ * (`quantityMilli`), so no total ever multiplies floating-point numbers.
+ */
+export const quantity = z
+  .number()
+  .positive()
+  .max(1_000_000_000)
+  .multipleOf(0.001, { message: "at most three decimals" })
+  .describe("A quantity with at most three decimals: 1.5");
+
+/** A quantity in whole thousandths: `1.5` → 1500. */
+export function quantityMilli(value: number): bigint {
+  return BigInt(Math.round(value * 1000));
+}
+
+/**
+ * The total of a line in whole haléře: unit price × quantity, less a discount
+ * in basis points, rounded half up once.
+ */
+export function lineAmount(unitPrice: number, qty: number, discountBp = 0): number {
+  return safe(exactLineAmount(unitPrice, qty, discountBp));
+}
+
+/** The same total of any size, for checking it before it becomes a number. */
+export function exactLineAmount(unitPrice: number, qty: number, discountBp = 0): bigint {
+  const numerator = BigInt(unitPrice) * quantityMilli(qty) * BigInt(10_000 - discountBp);
+  return roundDiv(numerator, 1000n * 10_000n);
+}
+
+/** A share of an amount in whole haléře, rounded half up: 21 % VAT of a total. */
+export function shareOf(amount: number, bp: number): number {
+  return safe(roundDiv(BigInt(amount) * BigInt(bp), 10_000n));
+}
+
+/** What share of a total an amount is, in basis points, rounded half up; 0 of 0. */
+export function basisPointsOf(amount: number, total: number): number {
+  if (total <= 0) return 0;
+  return safe(roundDiv(BigInt(amount) * 10_000n, BigInt(total)));
+}
+
 /** A probability in whole percent, 0–100. */
 export const probability = z.int().min(0).max(100).describe("A probability in whole percent.");
 
@@ -70,17 +119,21 @@ export function sumAmounts(amounts: readonly number[]): number {
  * thousands and a dot is the decimal mark (`1,234.5`). In Czech a comma is
  * the decimal mark; a dot is one too when it is the only mark, and with both
  * the last one is (`1 234,5`, `1.234,5`, `12.5`). Spaces and non-breaking
- * spaces group thousands. Returns null for anything else or for more
- * decimals than allowed: `1 234,5` → 123450 for two decimals.
+ * spaces group thousands. A mark that groups must part thousands: `1,5` in
+ * English is refused, never read as 15. Returns null for anything else or for
+ * more decimals than allowed: `1 234,5` → 123450 for two decimals.
  */
 export function parseScaled(input: string, decimals: number, locale: Locale = "cs"): number | null {
-  let value = input.replace(/[\s  ]/g, "").replace(/^(Kč|CZK|EUR|€)|(Kč|CZK|EUR|€|%)$/gi, "");
+  let value = input
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^(Kč|CZK|EUR|€)|(Kč|CZK|EUR|€|%)$/gi, "")
+    .trim();
   if (value === "") return null;
   const negative = value.startsWith("-");
-  if (negative || value.startsWith("+")) value = value.slice(1);
+  if (negative || value.startsWith("+")) value = value.slice(1).trim();
   let separator: "," | "." | null = null;
   if (locale === "en") {
-    value = value.replace(/,/g, "");
     separator = value.includes(".") ? "." : null;
     if (value.indexOf(".") !== value.lastIndexOf(".")) return null;
   } else {
@@ -97,8 +150,10 @@ export function parseScaled(input: string, decimals: number, locale: Locale = "c
     whole = value.slice(0, at);
     fraction = value.slice(at + 1);
   }
-  whole = whole.replace(/[.,]/g, "");
-  if (!/^[0-9]+$/.test(whole || "0") || !/^[0-9]*$/.test(fraction)) return null;
+  // The whole part: digits alone, or groups of three parted by one kind of mark.
+  if (!/^(?:[0-9]*|[0-9]{1,3}([ ,.])[0-9]{3}(?:\1[0-9]{3})*)$/.test(whole)) return null;
+  if (!/^[0-9]*$/.test(fraction)) return null;
+  whole = whole.replace(/[ .,]/g, "");
   if (fraction.length > decimals) {
     if (/[^0]/.test(fraction.slice(decimals))) return null;
     fraction = fraction.slice(0, decimals);

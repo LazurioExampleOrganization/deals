@@ -1,0 +1,241 @@
+/* The statistics page and the App's charts. Colours are the design system's
+   --ds-* tokens, sizes the App's look (styles/look.css). */
+
+.stats-filters {
+  align-items: flex-start;
+}
+
+.stats-filter-selects {
+  display: flex;
+  flex: 1 1 320px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ds-space-8);
+  min-width: 0;
+}
+
+.stats-filter-selects .forecast-filter {
+  flex: 0 1 220px;
+}
+
+.stats-filter-selects .ds-select-wrap {
+  display: block;
+}
+
+.stats-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: var(--ds-space-16);
+  margin-bottom: var(--ds-space-20);
+}
+
+.stats-tables {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--ds-space-16);
+}
+
+.stats-tables > *,
+.stats-charts > * {
+  min-width: 0;
+}
+
+.stats-behind-meta {
+  display: block;
+}
+
+/* Charts */
+.chart {
+  display: grid;
+  align-content: start;
+  gap: var(--ds-space-8);
+  min-width: 0;
+  margin: 0;
+  padding: 14px 16px 16px;
+  border-radius: var(--deals-radius-card);
+  background: var(--deals-card);
+  box-shadow: var(--deals-shadow-card);
+}
+
+.chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-8);
+}
+
+.chart-title {
+  margin: 0;
+  color: var(--deals-ink-text);
+  font-size: var(--deals-text);
+  font-weight: var(--deals-weight);
+}
+
+.chart-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-8);
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-4) var(--ds-space-16);
+  margin: 0;
+  padding: 0;
+  color: var(--deals-ink-muted);
+  font-size: var(--deals-small);
+  list-style: none;
+}
+
+.chart-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-4);
+}
+
+.chart-swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.chart-box {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.chart-svg {
+  display: block;
+  max-width: 100%;
+  overflow: visible;
+}
+
+.chart-svg text {
+  font-family: inherit;
+  font-size: var(--deals-tiny);
+}
+
+.chart-tick {
+  fill: var(--deals-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-svg .chart-label,
+.chart-svg .chart-value {
+  font-size: var(--deals-text);
+}
+
+.chart-label {
+  fill: var(--deals-ink-muted);
+}
+
+.chart-value {
+  fill: var(--deals-ink);
+  font-weight: var(--deals-weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-grid {
+  stroke: var(--deals-line);
+  stroke-width: 0.5;
+}
+
+.chart-axis {
+  stroke: var(--deals-line-strong);
+  stroke-width: 1;
+}
+
+.chart-track {
+  fill: var(--deals-chip);
+}
+
+.chart-line {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chart-dot {
+  stroke: var(--ds-color-surface);
+  stroke-width: 2;
+}
+
+.chart-crosshair {
+  stroke: var(--ds-color-line-strong);
+  stroke-width: 1;
+}
+
+.chart-hit {
+  fill: transparent;
+}
+
+.chart-band.is-open .chart-hit {
+  cursor: pointer;
+}
+
+.chart-tooltip {
+  position: absolute;
+  top: var(--ds-space-8);
+  display: grid;
+  gap: var(--ds-space-2);
+  min-width: 160px;
+  padding: var(--ds-space-8) var(--ds-space-12);
+  border-radius: 10px;
+  background: var(--deals-card);
+  box-shadow:
+    0 0 0 0.5px var(--deals-line-strong),
+    0 12px 32px -8px color-mix(in srgb, var(--ds-color-ink) 16%, transparent);
+  font-size: var(--deals-small);
+  pointer-events: none;
+  transform: translateX(12px);
+  white-space: nowrap;
+}
+
+.chart-tooltip.is-left {
+  transform: translateX(calc(-100% - 12px));
+}
+
+.chart-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--deals-ink);
+  font: inherit;
+  text-align: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--deals-line-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.chart-open:focus-visible {
+  outline: var(--ds-size-focus-width) solid var(--ds-color-focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chart-band.is-open:hover path {
+    opacity: 0.8;
+  }
+}
+
+@media (max-width: 480px) {
+  .stats-filter-selects {
+    justify-content: stretch;
+  }
+
+  .stats-filter-selects .forecast-filter {
+    flex: 1 1 100%;
+  }
+
+  .chart {
+    padding: var(--ds-space-12);
+  }
+}
