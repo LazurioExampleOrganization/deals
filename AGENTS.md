@@ -142,7 +142,8 @@ skill keeps:
   390 px, light and dark. Never publish an Organization's data while testing.
 - Versions are exact (no `^` or `~`). A new version of a tool is a release of
   the stack profile (see [`docs/extending.md`](docs/extending.md)), not a
-  drive-by change.
+  drive-by change. Bun is the exception: it moves on its own, as the same
+  section says.
 - Add a `CHANGELOG.md` entry under `## Unreleased`.
 
 ## Releases
@@ -160,6 +161,8 @@ tag.
 - Adopted from LazurioTemplates/deals v0.1.1, commit
   `72dba6a36d52282158e3067e3811b6d2c15f0d94`, under MIT.
   Preserve this commit as an ancestor when taking future template releases.
+- Template release taken last: v0.8.1, commit
+  `415a799b1a8239fae9354795760ba66317cc2311`.
 - This copy belongs to Lazurio Example Organization. Repository text and the
   initial fictional companies, contacts, deals and activities are English.
 - The Workspace Team has Write access. Pull requests are assigned to
@@ -173,8 +176,10 @@ tag.
   owner; assign new deals only from evidence supplied by the user. A deal
   is lost only on the user's instruction with one of the configured reasons.
   No additional Organization sales policy has been agreed.
-- Use the Organization's released design system v2.1.0 as a package; its
-  tokens and components own the visual identity.
+- The App uses the public design system the template release names
+  (`github:LazurioTemplates/design-system#v3.1.0`): it needs 3.x, and the
+  Organization's own design system is at v2.1.0. Taking 3.x there and
+  returning the App to it is separate work.
 - Planning context: EX-0014, L3 (Deals creation pilot). The present adoption
   uses the release's samples; bulk generated lab data is outside this task.
 - Merges, activation and data publication require separate explicit consent.
